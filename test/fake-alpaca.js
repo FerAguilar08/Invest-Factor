@@ -17,7 +17,7 @@ export function randomPrices(days, seed = 7) {
 }
 
 export async function fakeAlpaca({ dates, prices, cash = 100 }) {
-  const state = { day: dates.length - 1, open: true, cash, qty: {}, orders: [], account: 'paper-1', dropNextResponse: false, fill: true, requests: 0 };
+  const state = { day: dates.length - 1, open: true, cash, qty: {}, orders: [], account: 'paper-1', dropNextResponse: false, fill: true, onlyIex: false };
   const price = (s) => prices[s][state.day];
   const equity = () => state.cash + Object.entries(state.qty).reduce((a, [s, q]) => a + q * price(s), 0);
   const cost = {};
@@ -54,6 +54,7 @@ export async function fakeAlpaca({ dates, prices, cash = 100 }) {
     }
     if (path.startsWith('/v2/orders/')) return json(state.orders.find((o) => o.id === path.split('/').at(-1)));
     if (path === '/v2/stocks/bars') {
+      if (state.onlyIex && url.searchParams.get('feed') !== 'iex') return json({ message: 'subscription does not permit querying SIP data' }, 403);
       const bars = {};
       for (const s of url.searchParams.get('symbols').split(',')) bars[s] = dates.slice(0, state.day + 1).map((d, i) => ({ t: `${d}T05:00:00Z`, c: prices[s][i] })).filter((b) => b.t.slice(0, 10) >= url.searchParams.get('start'));
       // Dos páginas, como hace Alpaca cuando hay muchos datos.

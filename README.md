@@ -18,6 +18,8 @@ Abre http://127.0.0.1:3000. Los precios de la demo son inventados.
 2. Copia `.env.example` como `.env` y pon ahí tus claves. **Nunca subas `.env`: este repo es público.**
 3. Corre `npm start` y abre http://127.0.0.1:3000.
 
+Si la cuenta es solo de práctica, los precios vienen únicamente de la bolsa IEX y pueden variar un poco del cierre oficial.
+
 La app tiene que estar prendida para trabajar. Revisa cada 5 minutos y analiza una vez al día con la bolsa abierta.
 
 ## Reglas (perfil medio)

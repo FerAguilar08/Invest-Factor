@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Alpaca } from '../src/broker/alpaca.js';
 import { Store } from '../src/store.js';
 import { Service } from '../src/service.js';
+import { MEDIUM } from '../src/engine/config.js';
 import { createApp } from '../src/app.js';
 import { fakeAlpaca, randomPrices, weekdays } from './fake-alpaca.js';
 
@@ -32,6 +33,20 @@ test('automático: invierte una vez al día, sin deuda', async (t) => {
   assert.ok(Math.abs(fake.state.qty.VTI * 100 * 1.001 ** 400 - 35) < 0.1);
   const n = fake.state.orders.length;
   assert.deepEqual(await service.runCycle(), { skipped: 'done' });
+  fake.state.day++;
+  await service.runCycle();
+  assert.equal(fake.state.orders.length, n);
+});
+test('cuenta solo de práctica: usa IEX, y un día sin precio no provoca ventas', async (t) => {
+  const { fake, broker, service, prices } = await setup(t);
+  // Cada empresa sube un poco distinto, para que el orden sea claro.
+  MEDIUM.stocks.forEach((s, k) => { prices[s] = prices[s].map((v, i) => v * (1 - k * 1e-5) ** i); });
+  fake.state.onlyIex = true;
+  await service.runCycle();
+  const n = fake.state.orders.length;
+  assert.ok(n > 0);
+  const real = broker.dailyBars.bind(broker);
+  broker.dailyBars = async (...a) => { const b = await real(...a); for (const s of Object.keys(fake.state.qty)) if (s !== 'VTI') b[s].splice(-2, 1); return b; };
   fake.state.day++;
   await service.runCycle();
   assert.equal(fake.state.orders.length, n);

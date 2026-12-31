@@ -78,12 +78,21 @@ export class Alpaca {
 
   /** Cierres diarios ajustados por splits y dividendos: { SYM: [{date, close}] } */
   async dailyBars(symbols, start) {
+    try {
+      return await this.#bars(symbols, start, 'sip');
+    } catch (e) {
+      // Las cuentas solo de práctica no tienen el feed completo (SIP), solo IEX.
+      if (e.status !== 403) throw e;
+      return this.#bars(symbols, start, 'iex');
+    }
+  }
+  async #bars(symbols, start, feed) {
     const out = Object.fromEntries(symbols.map((s) => [s, []]));
     // El plan gratis pide que los datos completos tengan al menos 15 minutos.
     const end = new Date(Date.now() - 16 * 60_000).toISOString();
     let token = null;
     do {
-      const q = new URLSearchParams({ symbols: symbols.join(','), timeframe: '1Day', start, end, adjustment: 'all', feed: 'sip', limit: '10000' });
+      const q = new URLSearchParams({ symbols: symbols.join(','), timeframe: '1Day', start, end, adjustment: 'all', feed, limit: '10000' });
       if (token) q.set('page_token', token);
       const page = await this.data(`/v2/stocks/bars?${q}`);
       for (const [s, bars] of Object.entries(page.bars ?? {})) for (const b of bars) out[s]?.push({ date: b.t.slice(0, 10), close: b.c });

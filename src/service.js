@@ -142,9 +142,18 @@ export class Service {
       }
       const history = await this.#history(clock.date);
       const last = history[Object.keys(config.core)[0]].at(-1)?.date;
-      if (!last || new Date(clock.date) - new Date(last) > 6 * DAY) throw new UserError('Los precios están atrasados. No se opera con datos viejos.');
-      const closes = Object.fromEntries(Object.entries(history)
-        .filter(([, b]) => b.at(-1)?.date === last).map(([s, b]) => [s, b.map((x) => x.close)]));
+      const fresh = (date) => date && new Date(clock.date) - new Date(date) <= 6 * DAY;
+      if (!fresh(last)) throw new UserError('Los precios están atrasados. No se opera con datos viejos.');
+      // Todas las series usan el mismo calendario. Si a una le falta un día, repite su último precio:
+      // un hueco no debe mover los cálculos ni provocar ventas.
+      const calendar = history[Object.keys(config.core)[0]].map((b) => b.date);
+      const closes = {};
+      for (const [s, bars] of Object.entries(history)) {
+        if (!fresh(bars.at(-1)?.date)) continue;
+        const byDate = new Map(bars.map((b) => [b.date, b.close]));
+        let price;
+        closes[s] = calendar.map((d) => (price = byDate.get(d) ?? price)).filter((x) => x != null);
+      }
       const known = new Set(symbolsOf(config));
       const mine = Object.fromEntries(positions.filter((p) => known.has(p.symbol)).map((p) => [p.symbol, p.value]));
       const plan = decide({ closes, positions: mine, cash: account.cash, config, paused: this.paused });
