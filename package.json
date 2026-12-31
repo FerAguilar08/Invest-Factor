@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
     "demo": "node scripts/demo.js",
+    "once": "node --env-file-if-exists=.env scripts/run-once.js",
     "test": "node --test",
     "backtest-plan": "node --env-file-if-exists=.env scripts/backtest-plan.js",
     "backtest-ideas": "node --env-file-if-exists=.env scripts/backtest-ideas.js",

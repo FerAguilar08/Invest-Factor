@@ -33,6 +33,8 @@ La app tiene que estar prendida para trabajar. Revisa cada 5 minutos y analiza u
 
 Se practica con el pasado en `/` y se usa con la cuenta paper en `/cartera.html`. Está en `src/engine/strong.js` y `src/engine/config.js`.
 
+Sin dejar la app prendida: `npm run once -- --plan` muestra qué haría y `npm run once` hace una sola revisión en automático.
+
 ### Prueba histórica
 
 `npm run backtest-plan`, y con claves `npm run backtest-plan -- --alpaca`. $100, con 0.1% de costo por operación:
