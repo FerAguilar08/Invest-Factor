@@ -193,7 +193,7 @@ async function boot(saved = {}) {
     const res = await fetch('history.csv');
     if (!res.ok) {
       const e = await res.json().catch(() => ({}));
-      if (e.error === 'login') { location.href = '/'; return; }
+      if (e.error === 'login') { location.href = '/cartera.html'; return; }
       throw new Error(e.error ?? 'No se pudieron cargar los precios.');
     }
     history = parseCsv(await res.text());

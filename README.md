@@ -10,13 +10,13 @@ Necesitas [Node.js](https://nodejs.org) 22.13 o más nuevo. No hay nada más que
 npm run demo
 ```
 
-Abre http://127.0.0.1:3000. Los precios de la demo son inventados.
+Abre http://127.0.0.1:3000/cartera.html. Los precios de esa demo son inventados.
 
 ## Usarla con precios reales
 
 1. Crea en [Alpaca](https://alpaca.markets) una cuenta paper, de preferencia con $100.
 2. Copia `.env.example` como `.env` y pon ahí tus claves. **Nunca subas `.env`: este repo es público.**
-3. Corre `npm start` y abre http://127.0.0.1:3000.
+3. Corre `npm start` y abre http://127.0.0.1:3000/cartera.html.
 
 Si la cuenta es solo de práctica, los precios vienen únicamente de la bolsa IEX y pueden variar un poco del cierre oficial.
 
@@ -61,7 +61,18 @@ Cómo leerla:
 
 `npm run backtest -- --alpaca` hace la prueba con los ETFs y empresas de la app desde 2016, y necesita claves.
 
-## Modo rápido
+## Sugerencias rápidas (pantalla principal)
+
+"Encontré esta empresa, mete tanto, gana 6 de cada 10". Se acepta una por una o se deja en automático. El dinero es de mentiras y vive en la app: no manda órdenes a Alpaca.
+
+- **Practicar:** días reales de 1995 a 2022, sin claves ni cuenta. Meta +3%, freno -8%, máximo 5 días.
+- **En vivo:** precios de Alpaca cada 5 minutos. Meta +1%, freno -1.5%, y vende todo antes del cierre. Necesita claves y la app prendida.
+- Las probabilidades se miden solo con jugadas que ya habían terminado en ese momento. Solo sugiere señales con 200 casos o más, que ganen después de costos, también últimamente, y más que al tanteo.
+- No usa noticias ni datos de las empresas. Las señales están en `src/engine/ideas.js`.
+
+La inversión tranquila con Alpaca está en `/cartera.html`.
+
+## Carrera de estrategias
 
 En http://127.0.0.1:3000/rapido.html, sin claves ni cuenta. Seis estrategias brincan de empresa en empresa con $100 de mentiras cada una, y se comparan contra comprar todas parejo y no moverse.
 
@@ -74,7 +85,8 @@ En http://127.0.0.1:3000/rapido.html, sin claves ni cuenta. Seis estrategias bri
 
 - `src/engine`: estrategia y prueba histórica. La app y la prueba usan el mismo `decide()`.
 - `src/service.js`: modos, frenos, aprobaciones y órdenes.
-- `src/engine/fast.js`, `src/fast-live.js`: modo rápido.
+- `src/engine/ideas.js`, `src/ideas-live.js`: sugerencias.
+- `src/engine/fast.js`, `src/fast-live.js`: carrera de estrategias.
 - `src/broker/alpaca.js`: conexión con Alpaca.
 - `src/app.js`, `public/`: servidor y pantalla.
 

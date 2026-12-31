@@ -19,4 +19,4 @@ for (const p of (await broker.positions()).filter((x) => !['SGOV', 'VXUS'].inclu
 }
 await service.runCycle();
 const port = Number(process.env.PORT || 3000);
-createApp({ service, demo: true }).listen(port, '127.0.0.1', () => console.log(`DEMO con precios inventados: http://127.0.0.1:${port}`));
+createApp({ service, demo: true }).listen(port, '127.0.0.1', () => console.log(`DEMO con precios inventados: http://127.0.0.1:${port}/cartera.html`));

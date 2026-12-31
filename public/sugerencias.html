@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sugerencias rápidas</title>
+<meta name="claude:search" content="Simulador en español que sugiere qué acción comprar por poco tiempo, con dinero de mentiras y precios reales del pasado. Muestra la probabilidad de ganar de cada sugerencia; la persona acepta, rechaza o lo deja en automático. Pantalla azul oscuro con el dinero en grande. También: day trading, paper trading, juego de bolsa.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="rapido.css">
+<link rel="stylesheet" href="sugerencias.css">
+</head>
+<body>
+<header>
+  <nav id="nav" hidden><a href="/rapido.html">Carrera</a> <a href="/cartera.html">Inversión tranquila</a></nav>
+  <div id="tabs" role="group" aria-label="Qué precios usar" hidden>
+    <button id="tab-past" aria-pressed="true">Practicar</button>
+    <button id="tab-live" aria-pressed="false">En vivo</button>
+  </div>
+</header>
+<main>
+  <p id="message" role="status">Cargando precios…</p>
+  <div id="app" hidden>
+    <section id="top">
+      <div>
+        <p id="label">Tu dinero de mentiras</p>
+        <p id="money"></p>
+        <p id="change"></p>
+      </div>
+      <p id="when"></p>
+    </section>
+
+    <section id="bar" aria-label="Controles">
+      <button id="auto" aria-pressed="false">Automático</button>
+      <button id="next">Siguiente día</button>
+      <button id="power" hidden></button>
+      <label id="year-label">Empezar en <select id="year"></select></label>
+      <button id="reset" hidden>Empezar de cero</button>
+    </section>
+
+    <section id="ideas-section">
+      <h1 id="ideas-title"></h1>
+      <p id="ideas-note"></p>
+      <div id="ideas"></div>
+    </section>
+
+    <div id="columns">
+      <section>
+        <h2>Lo que tienes</h2>
+        <p id="no-open">Nada por ahora.</p>
+        <ul id="open" class="rows"></ul>
+        <h2 id="closed-title">Lo que ya vendió</h2>
+        <ul id="closed" class="rows"></ul>
+      </section>
+      <section>
+        <h2>¿Le atina?</h2>
+        <dl id="stats"></dl>
+        <p id="verdict"></p>
+        <h2 id="how">Cómo decide</h2>
+        <ul id="rules"></ul>
+      </section>
+    </div>
+  </div>
+</main>
+<script type="module" src="sugerencias.js"></script>
+</body>
+</html>

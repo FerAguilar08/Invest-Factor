@@ -1,0 +1,25 @@
+header { padding-top: 14px; padding-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+header:not(:has(> :not([hidden]))) { display: none; }
+nav { display: flex; gap: 18px; } nav a { padding: 10px 0; }
+#tabs { margin: 0; }
+#app > section, #columns { padding-left: max(4vw, 16px); padding-right: max(4vw, 16px); }
+main > #app { padding: 0; }
+#top { background: var(--deep); padding-top: 22px; display: flex; justify-content: space-between; gap: 16px; }
+#label, #change { margin: 0; } #label, #ideas-note, #verdict { color: var(--soft); }
+#change { font-size: 18px; margin-top: 6px; }
+#bar { background: var(--deep); padding-top: 18px; padding-bottom: 22px; display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+#bar label { display: grid; font-size: 14px; color: var(--soft); gap: 3px; }
+#auto[aria-pressed=true], #next, .yes { background: var(--pink); border-color: var(--pink); color: #2b0010; font-weight: 600; }
+#auto[aria-pressed=true] ~ #next { background: transparent; border-color: var(--rest); color: var(--ink); font-weight: 400; }
+#ideas-section { padding-top: 28px; padding-bottom: 8px; }
+h1 { font-size: clamp(28px, 4.5vw, 40px); margin: 0 0 6px; }
+#ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; margin-top: 16px; }
+#ideas article { background: var(--ink); color: #0a2540; border-radius: 10px; padding: 18px; }
+#ideas h2 { font-size: 26px; font-weight: 600; margin: 0; } #ideas article p { margin: 4px 0 12px; }
+#ideas dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; } #ideas dt { color: #47617b; } #ideas dd { font-weight: 500; font-size: 20px; }
+#ideas small { display: block; font-size: 13px; color: #47617b; margin-bottom: 14px; }
+.act { display: flex; gap: 10px; } .act button { flex: 1; } #ideas .no { color: inherit; border-color: #8ea3b7; }
+.rows { list-style: none; margin: 0 0 28px; padding: 0; }
+.rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rows small { display: block; color: var(--soft); font-size: 14px; } .rows .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; margin-left: auto; }
+#rules { margin: 0; padding-left: 20px; } #rules li { margin-bottom: 6px; } #verdict { margin-bottom: 24px; }

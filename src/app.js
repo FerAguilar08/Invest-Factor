@@ -6,7 +6,8 @@ import { BrokerError } from './broker/alpaca.js';
 import { DATA_DIR, ensureHistory } from './history.js';
 
 const FILES = {
-  '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'],
+  '/': ['sugerencias.html', 'text/html'], '/sugerencias.js': ['sugerencias.js', 'text/javascript'], '/sugerencias.css': ['sugerencias.css', 'text/css'],
+  '/ideas.js': ['../src/engine/ideas.js', 'text/javascript'], '/cartera.html': ['cartera.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'],
   '/rapido.html': ['rapido.html', 'text/html'], '/rapido.js': ['rapido.js', 'text/javascript'], '/rapido.css': ['rapido.css', 'text/css'],
   '/fast.js': ['../src/engine/fast.js', 'text/javascript'],
 };
@@ -16,7 +17,7 @@ const HEADERS = {
 };
 const same = (a, b) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
 
-export function createApp({ service, fast = null, setupError = null, password = null, demo = false }) {
+export function createApp({ service, fast = null, ideas = null, setupError = null, password = null, demo = false }) {
   const sessions = new Map();
   let fails = [];
 
@@ -27,6 +28,11 @@ export function createApp({ service, fast = null, setupError = null, password = 
     '/api/reject': (b) => service.reject(String(b.id)),
     '/api/stop': () => service.stop(),
     '/api/resume': () => service.resume(),
+    '/api/ideas/mode': (b) => ideas.setMode(b.mode),
+    '/api/ideas/take': (b) => ideas.take(String(b.key)),
+    '/api/ideas/skip': (b) => ideas.skip(String(b.key)),
+    '/api/ideas/sell': (b) => ideas.sell(String(b.key)),
+    '/api/ideas/reset': () => ideas.reset(),
     '/api/fast/start': () => fast.start(),
     '/api/fast/pause': () => fast.pause(),
     '/api/fast/reset': () => fast.reset(),
@@ -74,10 +80,12 @@ export function createApp({ service, fast = null, setupError = null, password = 
         res.writeHead(200, { ...HEADERS, 'content-type': 'text/csv; charset=utf-8' });
         return res.end(csv);
       }
-      const known = (req.method === 'GET' && ['/api/status', '/api/fast'].includes(path)) || (req.method === 'POST' && Object.hasOwn(actions, path));
+      const known = (req.method === 'GET' && ['/api/status', '/api/fast', '/api/ideas'].includes(path)) || (req.method === 'POST' && Object.hasOwn(actions, path));
       if (!known) return send(404, { error: 'No existe.' });
       if (setupError) return send(503, { error: 'setup', detail: setupError });
       if (path.startsWith('/api/fast') && !fast) return send(503, { error: 'setup' });
+      if (path.startsWith('/api/ideas') && !ideas) return send(503, { error: 'setup' });
+      if (path === '/api/ideas') return send(200, ideas.status());
       if (path === '/api/fast') return send(200, fast.status());
       if (path === '/api/status') return send(200, { ...(await service.status()), demo });
       await actions[path](body);
@@ -105,11 +113,11 @@ export function schedule(service, every = 5 * 60_000) {
   return setInterval(tick, every);
 }
 
-/** La carrera en vivo pide precios cada minuto y avanza cuando termina un bloque de 5. */
-export function scheduleFast(fast, every = 60_000) {
+/** La carrera y las sugerencias en vivo piden precios cada minuto y avanzan cuando termina un bloque de 5. */
+export function scheduleTicks(fast, every = 60_000) {
   let lastError = null;
   const tick = () => fast.tick().then(() => { lastError = null; }, (e) => {
-    if (e.message !== lastError) console.error(`Carrera en vivo: ${e.message}`);
+    if (e.message !== lastError) console.error(`En vivo: ${e.message}`);
     lastError = e.message;
   });
   tick();
