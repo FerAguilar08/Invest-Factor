@@ -47,6 +47,25 @@ export class Store {
   snapshots(user) { return this.db.prepare('SELECT date, equity FROM snapshots WHERE user_id=? ORDER BY date').all(user); }
   log(user, kind, text, now) { this.db.prepare('INSERT INTO events (user_id, at, kind, text) VALUES (?,?,?,?)').run(user, now, kind, text); }
   events(user) { return this.db.prepare('SELECT at, kind, text FROM events WHERE user_id=? ORDER BY id DESC LIMIT 40').all(user); }
+  /** Todo lo que hay que recordar de una persona, para guardarlo fuera de este archivo. */
+  dump(user) {
+    const all = (sql) => this.db.prepare(sql).all(user).map((r) => ({ ...r }));
+    return {
+      state: all('SELECT key, value FROM state WHERE user_id=?'),
+      proposals: all("SELECT * FROM proposals WHERE user_id=? AND status IN ('pending','sending','rejected') ORDER BY rowid DESC LIMIT 60").reverse(),
+      snapshots: all('SELECT date, equity FROM snapshots WHERE user_id=? ORDER BY date'),
+      events: all('SELECT at, kind, text FROM events WHERE user_id=? ORDER BY id DESC LIMIT 40').reverse(),
+    };
+  }
+  restore(user, d) {
+    for (const r of d.state) this.set(user, r.key, JSON.parse(r.value));
+    for (const p of d.proposals) {
+      this.db.prepare('INSERT INTO proposals VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(p.id, user, p.symbol, p.side, p.amount, p.sell_all, p.card, p.status, p.note, p.mode, p.created_at, p.updated_at);
+    }
+    for (const s of d.snapshots) this.snapshot(user, s.date, s.equity);
+    for (const e of d.events) this.log(user, e.kind, e.text, e.at);
+  }
   resetAccount(user) {
     this.db.prepare('DELETE FROM snapshots WHERE user_id=?').run(user);
     this.db.prepare("DELETE FROM state WHERE user_id=? AND key IN ('peak','paused','baseline','lastRun')").run(user);

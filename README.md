@@ -35,6 +35,10 @@ Se practica con el pasado en `/` y se usa con la cuenta paper en `/cartera.html`
 
 Sin dejar la app prendida: `npm run once -- --plan` muestra qué haría y `npm run once` hace una sola revisión en automático.
 
+### En el cel
+
+`mobile/` es una página que se publica como artefacto privado de Claude con base de datos. Guarda lo que la persona elige en `app/choices` y muestra `app/state`. Una tarea programada baja `app/choices` y `app/memory` a una carpeta, corre `npm run phone -- <carpeta>` y sube `state.json` y `memory.json`. Los cambios hechos en el cel se aplican en la siguiente revisión, no al momento.
+
 ### Prueba histórica
 
 `npm run backtest-plan`, y con claves `npm run backtest-plan -- --alpaca`. $100, con 0.1% de costo por operación:
