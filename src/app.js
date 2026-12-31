@@ -3,9 +3,12 @@ import { readFile } from 'node:fs/promises';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { UserError } from './service.js';
 import { BrokerError } from './broker/alpaca.js';
+import { DATA_DIR, ensureHistory } from './history.js';
 
 const FILES = {
   '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'],
+  '/rapido.html': ['rapido.html', 'text/html'], '/rapido.js': ['rapido.js', 'text/javascript'], '/rapido.css': ['rapido.css', 'text/css'],
+  '/fast.js': ['../src/engine/fast.js', 'text/javascript'],
 };
 const HEADERS = {
   'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
@@ -13,7 +16,7 @@ const HEADERS = {
 };
 const same = (a, b) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
 
-export function createApp({ service, setupError = null, password = null, demo = false }) {
+export function createApp({ service, fast = null, setupError = null, password = null, demo = false }) {
   const sessions = new Map();
   let fails = [];
 
@@ -24,6 +27,9 @@ export function createApp({ service, setupError = null, password = null, demo = 
     '/api/reject': (b) => service.reject(String(b.id)),
     '/api/stop': () => service.stop(),
     '/api/resume': () => service.resume(),
+    '/api/fast/start': () => fast.start(),
+    '/api/fast/pause': () => fast.pause(),
+    '/api/fast/reset': () => fast.reset(),
   };
 
   return createServer(async (req, res) => {
@@ -62,9 +68,17 @@ export function createApp({ service, setupError = null, password = null, demo = 
         const token = /(?:^|;\s*)s=([0-9a-f]{64})/.exec(req.headers.cookie ?? '')?.[1];
         if (!(sessions.get(token) > Date.now())) return send(401, { error: 'login' });
       }
-      const known = (req.method === 'GET' && path === '/api/status') || (req.method === 'POST' && Object.hasOwn(actions, path));
+      if (req.method === 'GET' && path === '/history.csv') {
+        try { await ensureHistory('sp500_dataset.csv'); } catch (e) { return send(502, { error: `No se pudo bajar el historial: ${e.message}` }); }
+        const csv = await readFile(new URL('sp500_dataset.csv', DATA_DIR));
+        res.writeHead(200, { ...HEADERS, 'content-type': 'text/csv; charset=utf-8' });
+        return res.end(csv);
+      }
+      const known = (req.method === 'GET' && ['/api/status', '/api/fast'].includes(path)) || (req.method === 'POST' && Object.hasOwn(actions, path));
       if (!known) return send(404, { error: 'No existe.' });
       if (setupError) return send(503, { error: 'setup', detail: setupError });
+      if (path.startsWith('/api/fast') && !fast) return send(503, { error: 'setup' });
+      if (path === '/api/fast') return send(200, fast.status());
       if (path === '/api/status') return send(200, { ...(await service.status()), demo });
       await actions[path](body);
       send(200, { ok: true });
@@ -87,6 +101,17 @@ export function schedule(service, every = 5 * 60_000) {
       lastError = e.message;
     }
   };
+  tick();
+  return setInterval(tick, every);
+}
+
+/** La carrera en vivo pide precios cada minuto y avanza cuando termina un bloque de 5. */
+export function scheduleFast(fast, every = 60_000) {
+  let lastError = null;
+  const tick = () => fast.tick().then(() => { lastError = null; }, (e) => {
+    if (e.message !== lastError) console.error(`Carrera en vivo: ${e.message}`);
+    lastError = e.message;
+  });
   tick();
   return setInterval(tick, every);
 }

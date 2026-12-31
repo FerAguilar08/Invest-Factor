@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carrera de estrategias</title>
+<meta name="claude:search" content="Simulador de trading rápido en español. Siete estrategias empiezan con $100 de mentiras y brincan entre 20 empresas con precios reales del pasado, sobre una gráfica azul oscuro que avanza día por día. La persona elige el año, la velocidad y a quién seguir. También: day trading, backtest, juego de bolsa.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="rapido.css">
+</head>
+<body>
+<header>
+  <a id="home" href="/" hidden>← Invest Factor</a>
+  <h1>¿Brincar de empresa en empresa deja dinero?</h1>
+  <p>Cada estrategia empieza con $100 de mentiras y paga 0.1% por cada compra y cada venta. Los precios son reales.</p>
+  <div id="tabs" role="group" aria-label="Qué carrera ver" hidden>
+    <button id="tab-past" aria-pressed="true">Repetir el pasado</button>
+    <button id="tab-live" aria-pressed="false">En vivo</button>
+  </div>
+</header>
+
+<main>
+  <p id="message" role="status">Cargando precios…</p>
+
+  <div id="race" hidden>
+    <section id="stage">
+      <div id="readout">
+        <p id="who"></p>
+        <p id="money"></p>
+        <p id="holding"></p>
+      </div>
+      <p id="when"></p>
+      <div id="chart"></div>
+      <ul id="key">
+        <li><i class="sel"></i><span id="key-name"></span></li>
+        <li><i class="stay"></i>Sin brincar</li>
+        <li><i class="rest"></i>Las demás</li>
+      </ul>
+    </section>
+
+    <section id="controls" aria-label="Controles">
+      <button id="play">Correr</button>
+      <label>Empezar en <select id="year"></select></label>
+      <label>Velocidad
+        <select id="speed">
+          <option value="8">Lenta</option>
+          <option value="60" selected>Normal</option>
+          <option value="400">Rápida</option>
+        </select>
+      </label>
+      <label id="seek-label">Día <input id="seek" type="range" min="0" value="0"></label>
+    </section>
+
+    <section id="live-controls" aria-label="Controles en vivo" hidden>
+      <button id="live-toggle"></button>
+      <button id="live-reset">Empezar de cero</button>
+      <p id="live-note"></p>
+    </section>
+
+    <div id="columns">
+      <section>
+        <h2>Posiciones</h2>
+        <ol id="board"></ol>
+      </section>
+      <section>
+        <h2 id="moves-title"></h2>
+        <p id="rule"></p>
+        <dl id="stats"></dl>
+        <ul id="moves"></ul>
+      </section>
+    </div>
+  </div>
+
+  <section id="truth">
+    <h2>Antes de creerle</h2>
+    <ul>
+      <li id="survivors">Son 20 empresas grandes que hoy sabemos que sobrevivieron. En la vida real también te tocarían las que quebraron.</li>
+      <li>Se supone que siempre compras y vendes justo al precio que viste. En la vida real casi siempre es un poco peor.</li>
+      <li>Volado elige al azar. Si una estrategia no le gana, no sabe más que una moneda.</li>
+      <li>Si una gana en un año, fíjate si también gana empezando en otros. Una sola vez puede ser suerte.</li>
+      <li>No cuenta impuestos. El pasado no asegura el futuro.</li>
+    </ul>
+  </section>
+</main>
+<script type="module" src="rapido.js"></script>
+</body>
+</html>

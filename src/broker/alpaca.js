@@ -87,15 +87,22 @@ export class Alpaca {
     }
   }
   async #bars(symbols, start, feed) {
-    const out = Object.fromEntries(symbols.map((s) => [s, []]));
     // El plan gratis pide que los datos completos tengan al menos 15 minutos.
     const end = new Date(Date.now() - 16 * 60_000).toISOString();
+    return this.#allBars(symbols, { timeframe: '1Day', start, end, adjustment: 'all', feed }, (b) => ({ date: b.t.slice(0, 10), close: b.c }));
+  }
+  /** Bloques de 5 minutos casi al momento, solo de la bolsa IEX (gratis): { SYM: [{t, close}] } */
+  fiveMinuteBars(symbols, start) {
+    return this.#allBars(symbols, { timeframe: '5Min', start, adjustment: 'split', feed: 'iex' }, (b) => ({ t: Date.parse(b.t), close: b.c }));
+  }
+  async #allBars(symbols, params, map) {
+    const out = Object.fromEntries(symbols.map((s) => [s, []]));
     let token = null;
     do {
-      const q = new URLSearchParams({ symbols: symbols.join(','), timeframe: '1Day', start, end, adjustment: 'all', feed, limit: '10000' });
+      const q = new URLSearchParams({ symbols: symbols.join(','), limit: '10000', ...params });
       if (token) q.set('page_token', token);
       const page = await this.data(`/v2/stocks/bars?${q}`);
-      for (const [s, bars] of Object.entries(page.bars ?? {})) for (const b of bars) out[s]?.push({ date: b.t.slice(0, 10), close: b.c });
+      for (const [s, bars] of Object.entries(page.bars ?? {})) for (const b of bars) out[s]?.push(map(b));
       token = page.next_page_token;
     } while (token);
     return out;

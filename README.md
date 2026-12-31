@@ -40,7 +40,7 @@ Se ajustan en `src/engine/config.js`.
 
 ## Prueba histórica
 
-`npm run history` (necesita Python con pip) y luego `npm run backtest`. Del 2 de enero de 1991 al 28 de diciembre de 2022:
+`npm run backtest`. Del 2 de enero de 1991 al 28 de diciembre de 2022:
 
 | | Al año | $100 acaban en | Peor caída |
 |---|---|---|---|
@@ -61,10 +61,20 @@ Cómo leerla:
 
 `npm run backtest -- --alpaca` hace la prueba con los ETFs y empresas de la app desde 2016, y necesita claves.
 
+## Modo rápido
+
+En http://127.0.0.1:3000/rapido.html, sin claves ni cuenta. Seis estrategias brincan de empresa en empresa con $100 de mentiras cada una, y se comparan contra comprar todas parejo y no moverse.
+
+- **Repetición:** precios diarios reales de 20 empresas, de 1990 a 2022. Se bajan solos la primera vez.
+- **En vivo:** precios de Alpaca cada 5 minutos con las 30 empresas de la app. Necesita claves. No manda órdenes a Alpaca: el dinero solo existe en la app.
+- Cada compra y cada venta cuesta 0.1%. Está en `src/engine/fast.js`.
+- Supone que siempre se compra justo al precio visto, y las empresas del archivo son sobrevivientes. Las dos cosas hacen que se vea mejor que la realidad.
+
 ## Código
 
 - `src/engine`: estrategia y prueba histórica. La app y la prueba usan el mismo `decide()`.
 - `src/service.js`: modos, frenos, aprobaciones y órdenes.
+- `src/engine/fast.js`, `src/fast-live.js`: modo rápido.
 - `src/broker/alpaca.js`: conexión con Alpaca.
 - `src/app.js`, `public/`: servidor y pantalla.
 

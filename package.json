@@ -9,7 +9,6 @@
     "start": "node --env-file-if-exists=.env src/server.js",
     "demo": "node scripts/demo.js",
     "test": "node --test",
-    "history": "python3 -I scripts/get-history.py",
     "backtest": "node --env-file-if-exists=.env scripts/backtest.js"
   }
 }

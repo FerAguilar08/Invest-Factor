@@ -1,7 +1,8 @@
-// npm run history && npm run backtest       -> datos de 1990 a 2022
+// npm run backtest                         -> datos de 1990 a 2022
 // npm run backtest -- --alpaca              -> los ETFs y acciones reales de la app
 import { readFileSync } from 'node:fs';
 import { backtest, summarize } from '../src/engine/backtest.js';
+import { ensureHistory } from '../src/history.js';
 import { MEDIUM, symbolsOf } from '../src/engine/config.js';
 
 const csv = (name) => {
@@ -9,7 +10,8 @@ const csv = (name) => {
   return { head, rows };
 };
 
-function packaged() {
+async function packaged() {
+  await ensureHistory();
   const index = csv('sp500_index.csv'), stocks = csv('sp500_dataset.csv'), french = csv('frenchdata.csv');
   const rf = new Map(french.rows.map((r) => [r[0], Number(r.at(-1)) / 100]));
   const px = new Map(index.rows.map((r) => [r[0], Number(r[1])]));
@@ -43,7 +45,7 @@ async function fromAlpaca() {
 }
 
 const pct = (x) => `${(x * 100).toFixed(1)}%`;
-const { dates, closes, config, index } = process.argv.includes('--alpaca') ? await fromAlpaca() : packaged();
+const { dates, closes, config, index } = process.argv.includes('--alpaca') ? await fromAlpaca() : await packaged();
 
 function report(from, to) {
   // Deja un año antes de `from` para que las señales tengan historia.
