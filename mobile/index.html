@@ -4,60 +4,50 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Invest Factor</title>
-<meta name="claude:search" content="App en español para invertir con dinero de mentiras desde el celular. Muestra cuánto tienes, en qué está invertido y qué propone comprar o vender; la persona elige automático, con permiso o apagada, y acepta o rechaza cada propuesta. Pantalla azul oscuro con el dinero en grande. También: paper trading, portafolio, robo advisor.">
+<meta name="claude:search" content="App en español para invertir con dinero de mentiras desde el celular. Un botón verde grande la prende en automático; cuadros de colores muestran en qué está el dinero. También puede preguntar antes de cada compra. Fondo amarillo y blanco, con muy poco texto. También: paper trading, portafolio, robo advisor.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><strong>Invest Factor</strong><span>Dinero de mentiras</span></header>
-<main>
-  <p id="message" role="status">Cargando tu cuenta…</p>
-  <div id="app" hidden>
-    <section id="top">
-      <p>Tienes</p>
-      <p id="money"></p>
-      <p id="change"></p>
-      <p id="checked"></p>
-    </section>
-    <section id="brake" hidden>
-      <h2>Freno activado</h2>
-      <p id="brake-text"></p>
-      <button id="resume">Volver a comprar</button>
-    </section>
-    <section>
-      <h2>¿Cómo quieres que trabaje?</h2>
-      <div id="modes" role="group" aria-label="Modo">
-        <button id="mode-auto" data-mode="auto">Automático</button>
-        <button id="mode-manual" data-mode="manual">Con mi permiso</button>
-        <button id="mode-off" data-mode="off">Apagada</button>
-      </div>
-      <p id="mode-text"></p>
-      <p id="saved" role="status" hidden></p>
-    </section>
-    <section id="todo">
-      <h2 id="todo-title"></h2>
-      <p id="todo-text"></p>
-      <div id="cards"></div>
-    </section>
-    <section>
-      <h2>En qué está tu dinero</h2>
-      <ul id="held"></ul>
-    </section>
-    <section id="versus">
-      <h2>¿Vale la pena?</h2>
-      <p id="verdict"></p>
-      <div id="chart"></div>
-      <ul id="key"></ul>
-    </section>
-    <section>
-      <h2>Lo que ha pasado</h2>
-      <ul id="events"></ul>
-    </section>
-    <section id="end">
-      <p><a href="https://claude.ai/artifact/KBsJaSVbkTLf8V5Mi8cn2a">Practicar el plan con años pasados</a></p>
-      <p>Invertir puede hacerte perder dinero. Nada de lo que dice esta app es ganancia segura.</p>
-    </section>
-  </div>
+<p id="message" role="status">Cargando…</p>
+<main id="app" hidden>
+  <section id="top">
+    <p id="tag">Dinero de mentiras</p>
+    <p id="money"></p>
+    <p id="change"></p>
+  </section>
+  <section id="control">
+    <button id="power" role="switch"><span id="power-text"></span><i></i></button>
+    <p id="next" role="status"></p>
+    <button id="ask" class="quiet"></button>
+  </section>
+  <section id="brake" hidden>
+    <h2 id="brake-title"></h2>
+    <button id="resume">Volver a comprar</button>
+  </section>
+  <section id="asks" hidden>
+    <h2>¿Jalas?</h2>
+    <div id="cards"></div>
+  </section>
+  <section id="money-map">
+    <h2 id="map-title"></h2>
+    <div id="tiles"></div>
+  </section>
+  <details id="more">
+    <summary>Ver más</summary>
+    <div id="chart"></div>
+    <p id="verdict"></p>
+    <ul id="events"></ul>
+    <p id="checked"></p>
+    <p><a href="https://claude.ai/artifact/KBsJaSVbkTLf8V5Mi8cn2a">Practicar con años pasados</a></p>
+  </details>
+  <p id="warn">Puedes ganar o perder.</p>
 </main>
+<dialog id="info" aria-labelledby="info-name">
+  <h2 id="info-name"></h2>
+  <p id="info-amount"></p>
+  <div id="info-text"></div>
+  <button id="close">Cerrar</button>
+</dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>
