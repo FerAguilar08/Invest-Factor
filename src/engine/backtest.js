@@ -1,14 +1,15 @@
 import { decide } from './strategy.js';
+import { decideStrong } from './strong.js';
 import { maxDrawdown } from './indicators.js';
 
 /**
  * Decide con el cierre del día i y ejecuta al cierre del día i+1.
  * El freno se modela suponiendo que la persona reanuda tras `resumeDays` días de bolsa.
  */
-export function backtest({ dates, closes, config, start = 253, initial = 100, slippage = 0.0005, resumeDays = 21 }) {
+export function backtest({ dates, closes, config, start = 253, initial = 100, slippage = 0.0005, resumeDays = 21, trace = false }) {
   let cash = initial, positions = {}, peak = initial, pausedAt = null, pending = [];
   let trades = 0, pauses = 0;
-  const curve = [];
+  const curve = [], held = [], moves = [];
   for (let i = start; i < dates.length; i++) {
     for (const s of Object.keys(positions)) positions[s] *= closes[s][i] / closes[s][i - 1];
     for (const o of pending) {
@@ -16,6 +17,7 @@ export function backtest({ dates, closes, config, start = 253, initial = 100, sl
       const amount = o.side === 'sell' ? (o.all ? now : Math.min(o.amount, now)) : Math.min(o.amount, cash / (1 + slippage));
       if (amount <= 0) continue;
       trades++;
+      if (trace) moves.push({ i: i - start, symbol: o.symbol, side: o.side, amount, all: !!o.all, first: o.side === 'buy' && now === 0 });
       if (o.side === 'sell') {
         cash += amount * (1 - slippage);
         if (now - amount < 1e-9) delete positions[o.symbol]; else positions[o.symbol] = now - amount;
@@ -26,12 +28,14 @@ export function backtest({ dates, closes, config, start = 253, initial = 100, sl
     }
     const equity = cash + Object.values(positions).reduce((a, b) => a + b, 0);
     curve.push(equity);
+    if (trace) held.push({ ...positions, cash });
     if (pausedAt != null && i - pausedAt >= resumeDays) { pausedAt = null; peak = equity; }
     peak = Math.max(peak, equity);
     if (pausedAt == null && equity / peak - 1 <= -config.maxDrawdown) { pausedAt = i; pauses++; }
-    pending = decide({ closes, positions, cash, config, paused: pausedAt != null, end: i + 1 }).orders;
+    const input = { closes, positions, cash, config, paused: pausedAt != null, end: i + 1 };
+    pending = (config.plan === 'strong' ? decideStrong({ ...input, dates, today: dates[i + 1] ?? dates[i] }) : decide(input)).orders;
   }
-  return { ...summarize(dates.slice(start), curve), trades, pauses, curve, dates: dates.slice(start) };
+  return { ...summarize(dates.slice(start), curve), trades, pauses, curve, dates: dates.slice(start), ...(trace && { held, moves }) };
 }
 
 export function summarize(dates, curve) {

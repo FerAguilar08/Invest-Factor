@@ -1,6 +1,7 @@
 import { decide } from './engine/strategy.js';
+import { decideStrong } from './engine/strong.js';
 import { maxDrawdown } from './engine/indicators.js';
-import { MEDIUM, NAMES, symbolsOf, maxWeight } from './engine/config.js';
+import { STRONG, NAMES, symbolsOf, maxWeight } from './engine/config.js';
 import { buildCard } from './cards.js';
 
 const DAY = 864e5;
@@ -9,7 +10,7 @@ export class UserError extends Error {}
 export class Service {
   #busy = null;
   #bars = null;
-  constructor({ broker, store, user = 'me', config = MEDIUM, cetesRate = 6.5, now = Date.now, wait = 500 }) {
+  constructor({ broker, store, user = 'me', config = STRONG, cetesRate = 6.5, now = Date.now, wait = 500 }) {
     Object.assign(this, { broker, store, user, config, cetesRate, now, wait });
   }
   get mode() { return this.store.get(this.user, 'mode', 'off'); }
@@ -152,11 +153,13 @@ export class Service {
         if (!fresh(bars.at(-1)?.date)) continue;
         const byDate = new Map(bars.map((b) => [b.date, b.close]));
         let price;
-        closes[s] = calendar.map((d) => (price = byDate.get(d) ?? price)).filter((x) => x != null);
+        closes[s] = calendar.map((d) => (price = byDate.get(d) ?? price ?? NaN));
+        if (config.plan !== 'strong') closes[s] = closes[s].filter((x) => x > 0);
       }
       const known = new Set(symbolsOf(config));
       const mine = Object.fromEntries(positions.filter((p) => known.has(p.symbol)).map((p) => [p.symbol, p.value]));
-      const plan = decide({ closes, positions: mine, cash: account.cash, config, paused: this.paused });
+      const input = { closes, positions: mine, cash: account.cash, config, paused: this.paused };
+      const plan = config.plan === 'strong' ? decideStrong({ ...input, dates: calendar, today: clock.date }) : decide(input);
 
       store.closePending(user, this.now(), 'Llegó un análisis más nuevo');
       const rejected = store.proposals(user, ['rejected']).filter((p) => this.now() - p.updated_at < 7 * DAY);
@@ -164,7 +167,7 @@ export class Service {
       for (const o of plan.orders) {
         if (mode === 'manual' && rejected.some((r) => r.symbol === o.symbol && r.side === o.side)) continue;
         const news = config.stocks.includes(o.symbol) ? await this.broker.news(o.symbol).catch(() => []) : [];
-        const card = buildCard(o, { signal: plan.signals[o.symbol], closes: closes[o.symbol] ?? [], config, news });
+        const card = buildCard(o, { signal: plan.signals[o.symbol], closes: (closes[o.symbol] ?? []).filter((x) => x > 0), config, news });
         created.push(store.addProposal(user, { ...o, card }, mode, this.now()));
       }
       this.log('info', created.length ? `Análisis listo: ${created.length} ${created.length === 1 ? 'movimiento' : 'movimientos'}.` : 'Análisis listo: hoy no hay nada que mover.');

@@ -30,7 +30,7 @@ test('automático: invierte una vez al día, sin deuda', async (t) => {
   const { fake, service } = await setup(t);
   await service.runCycle();
   assert.ok(fake.state.cash > 0 && fake.state.cash < 3, `efectivo ${fake.state.cash}`);
-  assert.ok(Math.abs(fake.state.qty.VTI * 100 * 1.001 ** 400 - 35) < 0.1);
+  assert.ok(Math.abs(fake.state.qty.SPY * 100 * 1.001 ** 400 - 49.5) < 0.1);
   const n = fake.state.orders.length;
   assert.deepEqual(await service.runCycle(), { skipped: 'done' });
   fake.state.day++;
@@ -46,7 +46,7 @@ test('cuenta solo de práctica: usa IEX, y un día sin precio no provoca ventas'
   const n = fake.state.orders.length;
   assert.ok(n > 0);
   const real = broker.dailyBars.bind(broker);
-  broker.dailyBars = async (...a) => { const b = await real(...a); for (const s of Object.keys(fake.state.qty)) if (s !== 'VTI') b[s].splice(-2, 1); return b; };
+  broker.dailyBars = async (...a) => { const b = await real(...a); for (const s of Object.keys(fake.state.qty)) if (s !== 'SPY') b[s].splice(-2, 1); return b; };
   fake.state.day++;
   await service.runCycle();
   assert.equal(fake.state.orders.length, n);
@@ -61,7 +61,7 @@ test('manual: nada se compra sin permiso, y dos clics mandan una sola orden', as
   const { fake, service } = await setup(t, { mode: 'manual' });
   await service.runCycle();
   assert.equal(fake.state.orders.length, 0);
-  const vti = (await service.status()).proposals.find((p) => p.symbol === 'VTI');
+  const vti = (await service.status()).proposals.find((p) => p.symbol === 'SPY');
   assert.ok(vti.card.why.length && vti.card.risks.length && vti.card.loss);
   const r = await Promise.allSettled([service.approve(vti.id), service.approve(vti.id)]);
   assert.deepEqual(r.map((x) => x.status), ['fulfilled', 'rejected']);
@@ -70,10 +70,10 @@ test('manual: nada se compra sin permiso, y dos clics mandan una sola orden', as
 test('manual: lo rechazado no se vuelve a proponer luego luego', async (t) => {
   const { service } = await setup(t, { mode: 'manual' });
   await service.runCycle();
-  service.reject((await service.status()).proposals.find((p) => p.symbol === 'VTI').id);
+  service.reject((await service.status()).proposals.find((p) => p.symbol === 'SPY').id);
   await service.runCycle({ force: true });
   const { proposals } = await service.status();
-  assert.ok(proposals.length && !proposals.some((p) => p.symbol === 'VTI'));
+  assert.ok(proposals.length && !proposals.some((p) => p.symbol === 'SPY'));
 });
 test('una propuesta vieja vence', async (t) => {
   const { fake, service } = await setup(t, { mode: 'manual' });
@@ -86,7 +86,7 @@ test('una propuesta vieja vence', async (t) => {
 test('el freno para las compras hasta que la persona reanuda', async (t) => {
   const { fake, service, prices } = await setup(t);
   await service.runCycle();
-  for (const s in prices) if (s !== 'SGOV') prices[s][401] *= 0.75;
+  for (const s in prices) if (s !== 'SGOV') prices[s][401] *= 0.6;
   fake.state.day = 401;
   const n = fake.state.orders.length;
   const s = await service.status();
@@ -99,13 +99,13 @@ test('el freno para las compras hasta que la persona reanuda', async (t) => {
 test('si se corta la conexión al mandar, no duplica la orden', async (t) => {
   const { fake, service, store } = await setup(t, { mode: 'manual' });
   await service.runCycle();
-  const p = (await service.status()).proposals.find((x) => x.symbol === 'VTI');
+  const p = (await service.status()).proposals.find((x) => x.symbol === 'SPY');
   fake.state.dropNextResponse = true;
   await assert.rejects(service.approve(p.id), /No supe/);
   assert.equal(store.proposal('me', p.id).status, 'sending');
   await service.runCycle({ force: true });
   assert.equal(store.proposal('me', p.id).status, 'done');
-  assert.ok(!(await service.status()).proposals.some((x) => x.symbol === 'VTI'));
+  assert.ok(!(await service.status()).proposals.some((x) => x.symbol === 'SPY'));
 });
 test('apagar cancela lo pendiente y bloquea aprobaciones', async (t) => {
   const { fake, service } = await setup(t, { mode: 'manual' });

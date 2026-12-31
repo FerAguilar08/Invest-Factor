@@ -49,6 +49,7 @@ function render() {
   $('change').className = change >= 0 ? 'up' : 'down';
   $('market').textContent = (d.market.open ? 'La bolsa está abierta.' : `La bolsa está cerrada. Abre el ${new Date(d.market.nextOpen).toLocaleString('es-MX', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.`) + (d.sending ? ' Hay una orden en camino.' : '');
   $('brake').hidden = !d.paused;
+  $('brake-at').textContent = `${Math.round(-d.brakeAt * 100)}%`;
   document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === d.mode));
   $('analyze').hidden = d.mode === 'off';
   $('no-proposals').hidden = d.proposals.length > 0;

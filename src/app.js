@@ -6,7 +6,10 @@ import { BrokerError } from './broker/alpaca.js';
 import { DATA_DIR, ensureHistory } from './history.js';
 
 const FILES = {
-  '/': ['sugerencias.html', 'text/html'], '/sugerencias.js': ['sugerencias.js', 'text/javascript'], '/sugerencias.css': ['sugerencias.css', 'text/css'],
+  '/': ['plan.html', 'text/html'], '/plan.js': ['plan.js', 'text/javascript'], '/plan.css': ['plan.css', 'text/css'],
+  '/backtest.js': ['../src/engine/backtest.js', 'text/javascript'], '/strategy.js': ['../src/engine/strategy.js', 'text/javascript'],
+  '/strong.js': ['../src/engine/strong.js', 'text/javascript'], '/indicators.js': ['../src/engine/indicators.js', 'text/javascript'],
+  '/config.js': ['../src/engine/config.js', 'text/javascript'], '/sugerencias.html': ['sugerencias.html', 'text/html'], '/sugerencias.js': ['sugerencias.js', 'text/javascript'], '/sugerencias.css': ['sugerencias.css', 'text/css'],
   '/ideas.js': ['../src/engine/ideas.js', 'text/javascript'], '/cartera.html': ['cartera.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'],
   '/rapido.html': ['rapido.html', 'text/html'], '/rapido.js': ['rapido.js', 'text/javascript'], '/rapido.css': ['rapido.css', 'text/css'],
   '/fast.js': ['../src/engine/fast.js', 'text/javascript'],
@@ -74,9 +77,10 @@ export function createApp({ service, fast = null, ideas = null, setupError = nul
         const token = /(?:^|;\s*)s=([0-9a-f]{64})/.exec(req.headers.cookie ?? '')?.[1];
         if (!(sessions.get(token) > Date.now())) return send(401, { error: 'login' });
       }
-      if (req.method === 'GET' && path === '/history.csv') {
-        try { await ensureHistory('sp500_dataset.csv'); } catch (e) { return send(502, { error: `No se pudo bajar el historial: ${e.message}` }); }
-        const csv = await readFile(new URL('sp500_dataset.csv', DATA_DIR));
+      const csvName = { '/history.csv': 'sp500_dataset.csv', '/index.csv': 'sp500_index.csv' }[path];
+      if (req.method === 'GET' && csvName) {
+        try { await ensureHistory(csvName); } catch (e) { return send(502, { error: `No se pudo bajar el historial: ${e.message}` }); }
+        const csv = await readFile(new URL(csvName, DATA_DIR));
         res.writeHead(200, { ...HEADERS, 'content-type': 'text/csv; charset=utf-8' });
         return res.end(csv);
       }

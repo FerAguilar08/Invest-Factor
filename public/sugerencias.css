@@ -4,6 +4,7 @@ nav { display: flex; gap: 18px; } nav a { padding: 10px 0; }
 #tabs { margin: 0; }
 #app > section, #columns { padding-left: max(4vw, 16px); padding-right: max(4vw, 16px); }
 main > #app { padding: 0; }
+main > #honest { max-width: none; background: #ffe08a; color: #2b2100; margin: 0; padding-top: 12px; padding-bottom: 12px; }
 #top { background: var(--deep); padding-top: 22px; display: flex; justify-content: space-between; gap: 16px; }
 #label, #change { margin: 0; } #label, #ideas-note, #verdict { color: var(--soft); }
 #change { font-size: 18px; margin-top: 6px; }

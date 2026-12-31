@@ -15,7 +15,7 @@
   <button id="stop" class="danger" hidden>Apagar</button>
 </header>
 <main>
-  <p><a href="/">← Sugerencias rápidas</a></p>
+  <p><a href="/">← Practicar el plan con el pasado</a></p>
   <p id="message" role="status" hidden></p>
 
   <form id="login" class="panel" hidden>
@@ -44,7 +44,7 @@
 
     <section id="brake" class="panel alert" hidden>
       <h2>⚠ Freno activado</h2>
-      <p>Tu dinero cayó más de 10% desde su punto más alto. La app ya no compra nada, pero sí puede vender si una tendencia se rompe. Tómate tu tiempo.</p>
+      <p>Tu dinero cayó más de <span id="brake-at"></span> desde su punto más alto. La app ya no compra nada, pero sí puede vender lo que salga del plan. Tómate tu tiempo.</p>
       <button id="resume">Reanudar compras</button>
     </section>
 
@@ -52,7 +52,7 @@
       <h2>¿Cómo quieres que trabaje?</h2>
       <div class="modes" role="group" aria-label="Modo">
         <button data-mode="manual"><b>Con mi permiso</b><span>Te propone y tú dices si jalas.</span></button>
-        <button data-mode="auto"><b>Automático</b><span>Analiza una vez al día y opera sola.</span></button>
+        <button data-mode="auto"><b>Automático</b><span>Revisa una vez al día y cambia empresas una vez al mes.</span></button>
       </div>
     </section>
 

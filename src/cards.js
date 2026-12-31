@@ -8,6 +8,26 @@ const usd = (x) => `$${x.toFixed(2)}`;
 export function buildCard(o, { signal, closes, config, news = [] }) {
   const card = { name: NAMES[o.symbol] ?? o.symbol, why: [], risks: [], news };
   const isSafe = o.symbol === config.safe, isStock = config.stocks.includes(o.symbol);
+  if (config.plan === 'strong') {
+    const top = config.stockSlots;
+    if (o.side === 'sell') {
+      if (o.funding) card.why.push('Se vende un poco de lo que más creció para pagar las otras compras.');
+      else if (o.all) card.why.push(signal ? `Bajó al lugar ${signal.rank} de ${config.stocks.length}. El plan solo tiene las ${top} más fuertes.` : 'Ya no hay suficientes datos para analizarla, así que sale del plan.');
+      else card.why.push('Creció más que las demás y ya pesa de más. Se vende el excedente.');
+      card.risks.push('Puede volver a subir después de venderla.', 'Vender puede generar impuestos cuando sea dinero real.');
+      return card;
+    }
+    if (isStock) {
+      card.why.push(`Es la número ${signal.rank} de ${config.stocks.length} en fuerza: cambió ${signal.momentum < 0 ? '-' : '+'}${pct(signal.momentum)} en un año, sin contar el último mes.`);
+      card.risks.push('Es una sola empresa: una mala noticia la puede tirar de un día para otro.', 'La app todavía no revisa sus ganancias ni su deuda. Solo mira el precio.');
+    } else {
+      card.why.push('Son las 500 empresas más grandes de EE.UU. juntas. Es la base del plan: la mitad de tu dinero.');
+      card.risks.push('Si toda la bolsa cae, esto también cae. En 2008 perdió más de la mitad.');
+    }
+    const r = riskStats(closes);
+    if (r) card.loss = `En un mes malo (1 de cada 20) perderías unos ${usd(-r.badMonth * o.amount)}. Su peor caída reciente fue de ${pct(r.worstDrop)}, o sea ${usd(-r.worstDrop * o.amount)}. Puede ser peor.`;
+    return card;
+  }
   if (o.side === 'sell') {
     if (o.funding) card.why.push('Se vende un poco de la base tranquila para pagar las otras compras.');
     else if (isSafe) card.why.push('La base tranquila ya pesa más de lo que toca en tu plan.');

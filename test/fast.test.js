@@ -95,6 +95,6 @@ test('web: la página rápida funciona sin claves y la parte en vivo avisa', asy
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   t.after(() => server.close());
   const url = `http://127.0.0.1:${server.address().port}`;
-  for (const p of ['/', '/sugerencias.js', '/sugerencias.css', '/ideas.js', '/cartera.html', '/rapido.html', '/rapido.js', '/rapido.css', '/fast.js']) assert.equal((await fetch(url + p)).status, 200, p);
+  for (const p of ['/', '/plan.js', '/plan.css', '/backtest.js', '/strategy.js', '/strong.js', '/indicators.js', '/config.js', '/sugerencias.html', '/sugerencias.js', '/sugerencias.css', '/ideas.js', '/cartera.html', '/rapido.html', '/rapido.js', '/rapido.css', '/fast.js']) assert.equal((await fetch(url + p)).status, 200, p);
   assert.equal((await fetch(`${url}/api/fast`)).status, 503);
 });

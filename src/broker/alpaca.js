@@ -11,7 +11,7 @@ export class Alpaca {
   constructor({ keyId, secret, tradeUrl = PAPER, dataUrl = DATA }) {
     if (tradeUrl !== PAPER && !local(tradeUrl)) throw new Error('Esta versión solo permite dinero simulado.');
     if (dataUrl !== DATA && !local(dataUrl)) throw new Error('Dirección de datos no permitida.');
-    Object.assign(this, { tradeUrl, dataUrl });
+    Object.assign(this, { tradeUrl, dataUrl, retryWait: 15_000 });
     this.headers = { 'APCA-API-KEY-ID': keyId, 'APCA-API-SECRET-KEY': secret };
   }
 
@@ -92,8 +92,8 @@ export class Alpaca {
     return this.#allBars(symbols, { timeframe: '1Day', start, end, adjustment: 'all', feed }, (b) => ({ date: b.t.slice(0, 10), close: b.c }));
   }
   /** Bloques de 5 minutos casi al momento, solo de la bolsa IEX (gratis): { SYM: [{t, close}] } */
-  fiveMinuteBars(symbols, start) {
-    return this.#allBars(symbols, { timeframe: '5Min', start, adjustment: 'split', feed: 'iex' }, (b) => ({ t: Date.parse(b.t), close: b.c }));
+  fiveMinuteBars(symbols, start, end = null) {
+    return this.#allBars(symbols, { timeframe: '5Min', start, ...(end && { end }), adjustment: 'split', feed: 'iex' }, (b) => ({ t: Date.parse(b.t), close: b.c }));
   }
   async #allBars(symbols, params, map) {
     const out = Object.fromEntries(symbols.map((s) => [s, []]));
@@ -101,7 +101,16 @@ export class Alpaca {
     do {
       const q = new URLSearchParams({ symbols: symbols.join(','), limit: '10000', ...params });
       if (token) q.set('page_token', token);
-      const page = await this.data(`/v2/stocks/bars?${q}`);
+      let page;
+      for (let tries = 0; !page; tries++) {
+        try {
+          page = await this.data(`/v2/stocks/bars?${q}`);
+        } catch (e) {
+          // El plan gratis permite unas 200 peticiones por minuto: se espera y se sigue en la misma página.
+          if (e.status !== 429 || tries >= 6) throw e;
+          await new Promise((r) => setTimeout(r, this.retryWait));
+        }
+      }
       for (const [s, bars] of Object.entries(page.bars ?? {})) for (const b of bars) out[s]?.push(map(b));
       token = page.next_page_token;
     } while (token);

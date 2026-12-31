@@ -18,7 +18,22 @@ export const MEDIUM = {
   maxDrawdown: 0.10, // freno: deja de comprar
 };
 
+// Plan principal. Ver strong.js.
+export const STRONG = {
+  plan: 'strong',
+  safe: null,
+  core: { SPY: 0.5 },
+  stocks: MEDIUM.stocks,
+  stockSlots: 5,
+  stockWeight: 0.1,
+  driftBand: 0.25,
+  minOrder: 1,
+  cashCushion: 0.01,
+  maxDrawdown: 0.25, // con la bolsa entera caer 10% es normal; un freno más corto la dejaría fuera casi siempre
+};
+
 export const NAMES = {
+  SPY: 'S&P 500',
   SGOV: 'Deuda de EE.UU. a corto plazo', VTI: 'Bolsa completa de EE.UU.', VXUS: 'Bolsas del resto del mundo',
   AAPL: 'Apple', MSFT: 'Microsoft', GOOGL: 'Alphabet (Google)', AMZN: 'Amazon', NVDA: 'Nvidia', META: 'Meta',
   JPM: 'JPMorgan', BAC: 'Bank of America', V: 'Visa', MA: 'Mastercard', JNJ: 'Johnson & Johnson',
@@ -27,5 +42,5 @@ export const NAMES = {
   CVX: 'Chevron', CAT: 'Caterpillar', HON: 'Honeywell', DIS: 'Disney', CSCO: 'Cisco', ORCL: 'Oracle', TXN: 'Texas Instruments',
 };
 
-export const symbolsOf = (c) => [c.safe, ...Object.keys(c.core), ...c.stocks];
+export const symbolsOf = (c) => [c.safe, ...Object.keys(c.core), ...c.stocks].filter(Boolean);
 export const maxWeight = (c, s) => (s === c.safe ? 1 : c.core[s] ?? (c.stocks.includes(s) ? c.stockWeight : 0));

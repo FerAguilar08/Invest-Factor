@@ -14,7 +14,7 @@ await service.setMode('auto');
 for (; fake.state.day < dates.length - 1; fake.state.day++) await service.runCycle();
 await service.setMode('manual');
 // Se venden dos inversiones para que haya propuestas que mostrar.
-for (const p of (await broker.positions()).filter((x) => !['SGOV', 'VXUS'].includes(x.symbol)).slice(0, 2)) {
+for (const p of (await broker.positions()).filter((x) => x.symbol !== 'SPY').slice(0, 2)) {
   await broker.submit({ symbol: p.symbol, side: 'sell', qty: p.qty, clientId: `demo-${p.symbol}` });
 }
 await service.runCycle();

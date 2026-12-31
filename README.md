@@ -22,46 +22,33 @@ Si la cuenta es solo de práctica, los precios vienen únicamente de la bolsa IE
 
 La app tiene que estar prendida para trabajar. Revisa cada 5 minutos y analiza una vez al día con la bolsa abierta.
 
-## Reglas (perfil medio)
+## Plan principal
 
-| Parte | Peso | Cuándo la tiene |
-|---|---|---|
-| ETFs (VTI y VXUS) | hasta 45% | Si su precio va arriba de su promedio de 200 días |
-| Hasta 3 empresas de una lista de 30 | 5% máximo cada una | Tendencia positiva, subida en 12 meses y volatilidad razonable |
-| Deuda de EE.UU. a corto plazo (SGOV) | el resto | Siempre |
-
-- **Freno:** si el dinero cae 10% desde su punto más alto, deja de comprar hasta que reanudes. No evita que siga bajando lo que ya tienes.
-- **Apagar:** deja de operar y cancela órdenes pendientes. No vende tus inversiones.
-- **Rechazar** una propuesta la calla 7 días, también si es una venta.
+- La mitad en el S&P 500 (SPY).
+- La otra mitad en las 5 empresas de la lista con más fuerza: las que más cambiaron hacia arriba en un año, sin contar el último mes. Se escogen una vez al mes.
+- **Freno:** si el dinero cae 25% desde su punto más alto, deja de comprar hasta que reanudes. No evita que siga bajando lo que ya tienes.
+- **Apagar** no vende tus inversiones. **Rechazar** una propuesta la calla 7 días.
 - No usa dinero prestado ni acepta la dirección de dinero real de Alpaca.
-- **Todavía no analiza** ganancias, deuda ni noticias. Muestra noticias, pero no influyen.
+- No analiza ganancias, deuda ni noticias. Muestra noticias, pero no influyen.
 
-Se ajustan en `src/engine/config.js`.
+Se practica con el pasado en `/` y se usa con la cuenta paper en `/cartera.html`. Está en `src/engine/strong.js` y `src/engine/config.js`.
 
-## Prueba histórica
+### Prueba histórica
 
-`npm run backtest`. Del 2 de enero de 1991 al 28 de diciembre de 2022:
+`npm run backtest-plan`, y con claves `npm run backtest-plan -- --alpaca`. $100, con 0.1% de costo por operación:
 
-| | Al año | $100 acaban en | Peor caída |
-|---|---|---|---|
-| App sin acciones sueltas | 4.8% | $441 | -9.1% |
-| App completa (inflada, ver abajo) | 6.4% | $735 | -11.6% |
-| 60% bolsa / 40% base, sin señales | 6.0% | $636 | -37.9% |
-| 100% S&P 500 | 8.0% | $1,159 | -56.8% |
-| Solo base tranquila | 2.2% | $203 | 0.0% |
+| | Plan | S&P 500 | Todas y no moverse | Peor caída del plan |
+|---|---|---|---|---|
+| 1995-2009 (20 empresas) | $858 | $243 | $620 | -48% |
+| 2010-2022 (20 empresas) | $516 | $334 | $660 | -31% |
+| feb 2017-2022 (30 empresas) | $228 | $186 | $254 | -31% |
+| 2023-2026 (30 empresas) | $225 | $202 | $231 | -22% |
 
-Cómo leerla:
+**Está inflado.** Las listas son de empresas que hoy sabemos que les fue bien. En las dos primeras filas el S&P 500 va sin dividendos. No cuenta impuestos.
 
-- **La app cayó mucho menos, pero ganó menos que el S&P 500.** Desde 2010 también ganó menos que un 60/40 sin señales.
-- **"App completa" hace trampa sin querer:** las 20 empresas del archivo son grandes hoy, así que ya sabíamos que sobrevivieron. El renglón más creíble es "sin acciones sueltas".
-- El S&P 500 va sin dividendos, tanto en la app como en la comparación. Eso baja todos los renglones con bolsa.
-- La base usa la tasa de Treasuries hasta noviembre de 2018 y 0% después, por falta de datos.
-- Usa S&P 500 en lugar de VTI y VXUS, 0.05% de costo por operación, sin impuestos, y supone que reanudas 21 días de bolsa después de cada freno.
-- El pasado no asegura el futuro.
+La estrategia anterior (`MEDIUM`, con `npm run backtest`) sigue en el código para comparar.
 
-`npm run backtest -- --alpaca` hace la prueba con los ETFs y empresas de la app desde 2016, y necesita claves.
-
-## Sugerencias rápidas (pantalla principal)
+## Sugerencias rápidas (para jugar, en `/sugerencias.html`)
 
 "Encontré esta empresa, mete tanto, gana 6 de cada 10". Se acepta una por una o se deja en automático. El dinero es de mentiras y vive en la app: no manda órdenes a Alpaca.
 
@@ -70,7 +57,7 @@ Cómo leerla:
 - Las probabilidades se miden solo con jugadas que ya habían terminado en ese momento. Solo sugiere señales con 200 casos o más, que ganen después de costos, también últimamente, y más que al tanteo.
 - No usa noticias ni datos de las empresas. Las señales están en `src/engine/ideas.js`.
 
-La inversión tranquila con Alpaca está en `/cartera.html`.
+**No ganan.** Con precios de 5 minutos de 2021 a 2026 (`npm run intraday` y `npm run backtest-intraday`), con 0.1% de costo la app no encontró nada que valiera la pena, y con 0.02% perdió. Las de varios días tampoco superaron al azar con las 30 empresas (`npm run backtest-ideas`).
 
 ## Carrera de estrategias
 
