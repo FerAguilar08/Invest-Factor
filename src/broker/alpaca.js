@@ -1,0 +1,98 @@
+const PAPER = 'https://paper-api.alpaca.markets';
+const DATA = 'https://data.alpaca.markets';
+const local = (url) => /^http:\/\/127\.0\.0\.1:\d+$/.test(url);
+
+export class BrokerError extends Error {
+  constructor(message, status) { super(message); this.status = status; }
+}
+
+/** Cliente de Alpaca. Solo acepta la dirección de dinero simulado (o un servidor local de prueba). */
+export class Alpaca {
+  constructor({ keyId, secret, tradeUrl = PAPER, dataUrl = DATA }) {
+    if (tradeUrl !== PAPER && !local(tradeUrl)) throw new Error('Esta versión solo permite dinero simulado.');
+    if (dataUrl !== DATA && !local(dataUrl)) throw new Error('Dirección de datos no permitida.');
+    Object.assign(this, { tradeUrl, dataUrl });
+    this.headers = { 'APCA-API-KEY-ID': keyId, 'APCA-API-SECRET-KEY': secret };
+  }
+
+  static fromEnv(env = process.env) {
+    if (!env.ALPACA_KEY_ID || !env.ALPACA_SECRET_KEY) throw new Error('Faltan ALPACA_KEY_ID y ALPACA_SECRET_KEY en el archivo .env');
+    return new Alpaca({ keyId: env.ALPACA_KEY_ID, secret: env.ALPACA_SECRET_KEY });
+  }
+
+  async request(base, path, { method = 'GET', body } = {}) {
+    const res = await fetch(base + path, {
+      method,
+      headers: { ...this.headers, ...(body && { 'content-type': 'application/json' }) },
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(20_000),
+      redirect: 'error',
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      let detail = text.slice(0, 200);
+      try { detail = JSON.parse(text).message ?? detail; } catch { /* no era JSON */ }
+      if (res.status === 401) detail = 'Alpaca rechazó las claves. Revisa que sean de la cuenta paper.';
+      throw new BrokerError(`Alpaca (${res.status}): ${detail}`, res.status);
+    }
+    return text ? JSON.parse(text) : null;
+  }
+  trade(path, opts) { return this.request(this.tradeUrl, path, opts); }
+  data(path) { return this.request(this.dataUrl, path); }
+
+  async account() {
+    const a = await this.trade('/v2/account');
+    return { id: a.id, cash: Number(a.cash), equity: Number(a.equity), blocked: a.trading_blocked || a.account_blocked || a.status !== 'ACTIVE' };
+  }
+  async positions() {
+    return (await this.trade('/v2/positions')).map((p) => ({
+      symbol: p.symbol, qty: p.qty, value: Number(p.market_value), cost: Number(p.cost_basis), gain: Number(p.unrealized_pl),
+    }));
+  }
+  async clock() {
+    const c = await this.trade('/v2/clock');
+    return { open: c.is_open, date: c.timestamp.slice(0, 10), nextOpen: c.next_open };
+  }
+  openOrders() { return this.trade('/v2/orders?status=open&limit=500'); }
+  cancelAll() { return this.trade('/v2/orders', { method: 'DELETE' }); }
+  order(id) { return this.trade(`/v2/orders/${encodeURIComponent(id)}`); }
+
+  /** Busca una orden por nuestro identificador; null si nunca llegó. */
+  async findOrder(clientId) {
+    try {
+      return await this.trade(`/v2/orders:by_client_order_id?client_order_id=${encodeURIComponent(clientId)}`);
+    } catch (e) {
+      if (e.status === 404) return null;
+      throw e;
+    }
+  }
+  submit({ symbol, side, notional, qty, clientId }) {
+    return this.trade('/v2/orders', {
+      method: 'POST',
+      body: {
+        symbol, side, type: 'market', time_in_force: 'day', client_order_id: clientId,
+        ...(qty ? { qty: String(qty) } : { notional: (Math.floor(notional * 100) / 100).toFixed(2) }),
+      },
+    });
+  }
+
+  /** Cierres diarios ajustados por splits y dividendos: { SYM: [{date, close}] } */
+  async dailyBars(symbols, start) {
+    const out = Object.fromEntries(symbols.map((s) => [s, []]));
+    // El plan gratis pide que los datos completos tengan al menos 15 minutos.
+    const end = new Date(Date.now() - 16 * 60_000).toISOString();
+    let token = null;
+    do {
+      const q = new URLSearchParams({ symbols: symbols.join(','), timeframe: '1Day', start, end, adjustment: 'all', feed: 'sip', limit: '10000' });
+      if (token) q.set('page_token', token);
+      const page = await this.data(`/v2/stocks/bars?${q}`);
+      for (const [s, bars] of Object.entries(page.bars ?? {})) for (const b of bars) out[s]?.push({ date: b.t.slice(0, 10), close: b.c });
+      token = page.next_page_token;
+    } while (token);
+    return out;
+  }
+  async news(symbol) {
+    const { news = [] } = await this.data(`/v1beta1/news?symbols=${encodeURIComponent(symbol)}&limit=3&sort=desc`);
+    return news.map((n) => ({ title: n.headline, source: n.source, date: n.created_at?.slice(0, 10), url: /^https:\/\//.test(n.url) ? n.url : null }));
+  }
+}

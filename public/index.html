@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invest Factor</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" type="module"></script>
+</head>
+<body>
+<header>
+  <strong>Invest Factor</strong>
+  <span id="badge" class="tag">Dinero simulado</span>
+  <button id="stop" class="danger" hidden>Apagar</button>
+</header>
+<main>
+  <p id="message" role="status" hidden></p>
+
+  <form id="login" class="panel" hidden>
+    <h1>Entrar</h1>
+    <label>Contraseña <input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="primary">Entrar</button>
+  </form>
+
+  <section id="setup" class="panel" hidden>
+    <h1>Falta conectar Alpaca</h1>
+    <p id="setup-detail"></p>
+    <ol>
+      <li>Crea una cuenta de práctica (paper) en Alpaca con $100 simulados.</li>
+      <li>Copia <code>.env.example</code> como <code>.env</code> y pon ahí tus dos claves.</li>
+      <li>Reinicia la app.</li>
+    </ol>
+  </section>
+
+  <div id="app" hidden>
+    <section class="hero">
+      <p class="muted">Tienes</p>
+      <p id="equity" class="big"></p>
+      <p id="change"></p>
+      <p id="market" class="muted"></p>
+    </section>
+
+    <section id="brake" class="panel alert" hidden>
+      <h2>⚠ Freno activado</h2>
+      <p>Tu dinero cayó más de 10% desde su punto más alto. La app ya no compra nada, pero sí puede vender si una tendencia se rompe. Tómate tu tiempo.</p>
+      <button id="resume">Reanudar compras</button>
+    </section>
+
+    <section>
+      <h2>¿Cómo quieres que trabaje?</h2>
+      <div class="modes" role="group" aria-label="Modo">
+        <button data-mode="manual"><b>Con mi permiso</b><span>Te propone y tú dices si jalas.</span></button>
+        <button data-mode="auto"><b>Automático</b><span>Analiza una vez al día y opera sola.</span></button>
+      </div>
+    </section>
+
+    <section id="proposals-section">
+      <div class="row"><h2>Propuestas</h2><button id="analyze">Analizar ahora</button></div>
+      <p id="no-proposals" class="muted"></p>
+      <div id="proposals"></div>
+    </section>
+
+    <section class="panel viz">
+      <h2>¿Vale la pena?</h2>
+      <p id="verdict"></p>
+      <ul id="legend" class="legend"></ul>
+      <div id="chart"></div>
+      <details><summary>Ver los números</summary><div class="scroll"><table id="table"></table></div></details>
+      <p id="chart-note" class="muted small"></p>
+    </section>
+
+    <section>
+      <h2>En qué está tu dinero</h2>
+      <ul id="positions" class="list"></ul>
+    </section>
+    <section>
+      <h2>Lo que ha pasado</h2>
+      <ul id="events" class="list small"></ul>
+    </section>
+  </div>
+  <footer class="muted small">Invertir puede hacerte perder dinero. Nada de lo que dice esta app es ganancia segura.</footer>
+</main>
+</body>
+</html>
