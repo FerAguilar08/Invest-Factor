@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Invest Factor</title>
-<meta name="claude:search" content="App en español para invertir con dinero de mentiras desde el celular. Un botón verde grande la prende en automático; cuadros de colores muestran en qué está el dinero. También puede preguntar antes de cada compra. Fondo amarillo y blanco, con muy poco texto. También: paper trading, portafolio, robo advisor.">
+<meta name="claude:search" content="App en español para invertir con dinero de práctica desde el celular. Un anillo verde muestra en qué está el dinero, con el total al centro, y un botón verde grande la pone en automático. También puede pedir aprobación antes de cada compra. Diseño minimalista negro, blanco y verde. También: paper trading, portafolio, robo advisor.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <p id="message" role="status">Cargando…</p>
 <main id="app" hidden>
+  <header><strong>Invest Factor</strong><span>Cuenta de práctica</span></header>
   <section id="top">
-    <p id="tag">Dinero de mentiras</p>
-    <p id="money"></p>
-    <p id="change"></p>
+    <div id="ring"></div>
+    <div id="center"><p id="money"></p><p id="change"></p></div>
   </section>
   <section id="control">
     <button id="power" role="switch"><span id="power-text"></span><i></i></button>
@@ -25,22 +26,22 @@
     <button id="resume">Volver a comprar</button>
   </section>
   <section id="asks" hidden>
-    <h2>¿Jalas?</h2>
+    <h2>Por aprobar</h2>
     <div id="cards"></div>
   </section>
-  <section id="money-map">
+  <section>
     <h2 id="map-title"></h2>
-    <div id="tiles"></div>
+    <div id="list"></div>
   </section>
   <details id="more">
-    <summary>Ver más</summary>
+    <summary>Rendimiento e historial</summary>
     <div id="chart"></div>
     <p id="verdict"></p>
     <ul id="events"></ul>
     <p id="checked"></p>
     <p><a href="https://claude.ai/artifact/KBsJaSVbkTLf8V5Mi8cn2a">Practicar con años pasados</a></p>
   </details>
-  <p id="warn">Puedes ganar o perder.</p>
+  <p id="warn">Invertir tiene riesgo. Puedes perder dinero.</p>
 </main>
 <dialog id="info" aria-labelledby="info-name">
   <h2 id="info-name"></h2>

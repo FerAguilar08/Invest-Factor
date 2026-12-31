@@ -30,30 +30,31 @@ function render() {
   if (!state) return;
   const s = state, mode = modeNow(), on = mode !== 'off', diff = s.equity - s.baseline.equity;
   $('money').textContent = usd(s.equity);
-  $('change').textContent = Math.abs(diff) < 0.5 ? 'Vas empezando' : `${diff > 0 ? '▲ Ganas' : '▼ Pierdes'} ${usd(Math.abs(diff))}`;
+  $('change').textContent = Math.abs(diff) < 0.5 ? 'Sin cambios todavía' : `${diff > 0 ? '+' : '−'}${usd(Math.abs(diff))} (${Math.abs((diff / s.baseline.equity) * 100).toFixed(1)}%)`;
+  $('change').className = diff >= 0.5 ? 'up' : '';
 
   $('power').setAttribute('aria-checked', on);
   $('power').disabled = !ready;
-  $('power-text').textContent = !on ? 'Apagada' : mode === 'auto' ? 'Automático' : 'Con permiso';
+  $('power-text').textContent = !on ? 'Apagada' : mode === 'auto' ? 'Automático' : 'Con mi permiso';
   const pending = mode === 'manual' && s.mode === 'manual' ? s.proposals : [];
   const stale = Date.now() - s.checkedAt > 5 * 864e5;
   $('next').textContent = problem || (stale ? 'Lleva días sin revisar. Avísale a Claude.'
-    : !on ? 'Pícale para prenderla'
-    : pending.some((p) => !answerOf(p)) ? 'Te está preguntando'
+    : !on ? 'No compra ni vende'
+    : pending.some((p) => !answerOf(p)) ? 'Espera tu respuesta'
     : pending.length ? `Se hace ${later()}`
-    : s.preview.length ? `${mode === 'auto' ? 'Hace cambios' : 'Te pregunta'} ${later()}` : `Revisa ${later()}`);
+    : s.preview.length ? `${mode === 'auto' ? 'Próxima operación:' : 'Te consulta'} ${later()}` : `Próxima revisión: ${later()}`);
   $('ask').hidden = !on;
   $('ask').disabled = !ready;
-  $('ask').textContent = mode === 'manual' ? 'Que lo haga sola' : 'Que me pregunte antes';
+  $('ask').textContent = mode === 'manual' ? 'Volver a automático' : 'Pedir mi permiso antes';
 
   const resumed = choices.resumeAt > s.resumeAt;
   $('brake').hidden = !s.paused;
-  $('brake-title').textContent = resumed ? `Vuelve a comprar ${later()}` : `Caíste ${Math.round(-s.brakeAt * 100)}%. Dejó de comprar.`;
+  $('brake-title').textContent = resumed ? `Vuelve a comprar ${later()}` : `Tu dinero cayó ${Math.round(-s.brakeAt * 100)}%. Las compras están en pausa.`;
   $('resume').hidden = resumed; $('resume').disabled = !ready;
 
   $('asks').hidden = !pending.length;
   $('cards').replaceChildren(...pending.map(card));
-  tiles(on);
+  holdings(on);
   $('events').replaceChildren(...s.events.slice(0, 6).map((e) => el('li', {}, el('span', { textContent: e.text }), el('small', { textContent: new Date(e.at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) }))));
   $('checked').textContent = `Números de ${new Date(s.checkedAt).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}, ${clock(s.checkedAt)}.`;
   versus();
@@ -61,27 +62,49 @@ function render() {
 
 function card(p) {
   const a = answerOf(p), title = el('h3', {}, el('button', { onclick: () => info(p) }, `${p.side === 'buy' ? 'Comprar' : 'Vender'} ${p.name}`, el('span', { textContent: usd(p.amount) })));
-  if (a) return el('article', {}, title, el('button', { className: 'change', disabled: !ready, textContent: a.yes ? 'Cambiar mi sí' : 'Cambiar mi no', onclick: () => answer(p, null) }));
-  return el('article', {}, title, el('button', { textContent: 'No', disabled: !ready, onclick: () => answer(p, false) }), el('button', { className: 'yes', textContent: 'Sí', disabled: !ready, onclick: () => answer(p, true) }));
+  if (a) return el('article', {}, title, el('button', { className: 'change', disabled: !ready, textContent: a.yes ? 'Aprobada. Cambiar' : 'Rechazada. Cambiar', onclick: () => answer(p, null) }));
+  return el('article', {}, title, el('button', { textContent: 'No', disabled: !ready, onclick: () => answer(p, false) }), el('button', { className: 'yes', textContent: 'Aprobar', disabled: !ready, onclick: () => answer(p, true) }));
 }
 
-/** Cuadros de colores: lo que ya tienes o, si todavía no compra nada, lo que va a comprar. */
-function tiles(on) {
-  const own = state.positions.length > 0, plan = state.preview.filter((p) => p.side === 'buy');
-  const items = own ? state.positions.map((p) => ({ ...p, amount: p.value, big: p.kind === 'etf' })) : on ? plan.map((p) => ({ ...p, big: p.symbol === 'SPY' })) : [];
-  $('map-title').textContent = own ? 'Tu dinero' : items.length ? (modeNow() === 'auto' ? 'Va a comprar' : 'Te va a proponer') : 'Tu dinero';
-  items.sort((a, b) => b.big - a.big || (a.symbol < b.symbol ? -1 : 1));
-  let color = 0;
-  const nodes = items.map((p) => el('button', { className: p.big ? 'big' : `c${color++ % 5}`, onclick: () => info(p) }, el('span', { textContent: p.name }), el('b', { textContent: usd(p.amount) })));
-  if ((own && state.cash / state.equity > 0.05) || !items.length) nodes.push(el('button', { className: 'cash', onclick: () => info({ name: 'Sin invertir', amount: state.cash }) }, el('span', { textContent: 'Sin invertir' }), el('b', { textContent: usd(state.cash) })));
-  $('tiles').replaceChildren(...nodes);
+// Un solo verde, de más fuerte a más claro. Lo que no está invertido va en gris.
+const SHADES = ['#1a9a5c', '#3fb27b', '#6bc79a', '#97dab8', '#c3ebd6', '#e9f8f0'], REST = '#2a312d';
+
+/** El anillo y la lista: lo que ya tienes o, si todavía no compra nada, lo que va a comprar. */
+function holdings(on) {
+  const own = state.positions.length > 0, plan = on ? state.preview.filter((p) => p.side === 'buy') : [];
+  const items = (own ? state.positions.map((p) => ({ ...p, amount: p.value })) : plan).toSorted((a, b) => (b.symbol === 'SPY') - (a.symbol === 'SPY') || (a.symbol < b.symbol ? -1 : 1))
+    .map((p, i) => ({ ...p, color: SHADES[i % SHADES.length] }));
+  $('map-title').textContent = own || !items.length ? 'Tu dinero' : modeNow() === 'auto' ? 'Va a comprar' : 'Te va a proponer';
+  const left = own || !items.length ? state.cash : state.equity - items.reduce((a, p) => a + p.amount, 0);
+  const rest = { name: 'Sin invertir', amount: Math.max(0, left), color: REST };
+  const rows = own || !items.length ? [...items, rest] : items;
+  $('list').replaceChildren(...rows.map((p) => {
+    const dot = el('i');
+    dot.style.background = p.color;
+    return el('button', { onclick: () => info(p) }, dot, el('span', { textContent: p.name }), el('b', { textContent: usd(p.amount) }));
+  }));
+
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), R = 150, C = 2 * Math.PI * R, total = [...items, rest].reduce((a, p) => a + p.amount, 0) || 1;
+  svg.setAttribute('viewBox', '0 0 330 330');
+  svg.setAttribute('aria-hidden', 'true'); // la lista de abajo dice lo mismo
+  let from = 0;
+  for (const p of [...items, rest]) {
+    const part = (p.amount / total) * C, gap = part < C ? 3 : 0;
+    if (part > gap) {
+      const c = document.createElementNS(NS, 'circle');
+      for (const [k, v] of Object.entries({ cx: 165, cy: 165, r: R, stroke: p.color, 'stroke-dasharray': `${part - gap} ${C - part + gap}`, 'stroke-dashoffset': -from, transform: 'rotate(-90 165 165)' })) c.setAttribute(k, v);
+      svg.append(c);
+    }
+    from += part;
+  }
+  $('ring').replaceChildren(svg);
 }
 
 function info(p) {
   $('info-name').textContent = p.name;
   $('info-amount').textContent = usd(p.amount, true);
   const text = [];
-  if (p.gain != null) text.push(`${p.gain >= 0 ? 'Ganas' : 'Pierdes'} ${usd(Math.abs(p.gain), true)} aquí.`);
+  if (p.gain != null) text.push(`${p.gain >= 0 ? 'Ganancia' : 'Pérdida'}: ${usd(Math.abs(p.gain), true)}`);
   if (p.symbol === 'SPY') text.push('Son las 500 empresas más grandes de Estados Unidos juntas.');
   else if (p.why) text.push(p.why[0]);
   if (p.loss) text.push(p.loss);

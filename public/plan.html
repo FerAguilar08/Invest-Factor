@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plan 50 y 50</title>
-<meta name="claude:search" content="Simulador en español de un plan de inversión con dinero de mentiras: mitad en el S&P 500 y mitad en las 5 empresas con más fuerza, que cambian cada mes. Corre con precios reales del pasado en una gráfica azul oscuro contra el S&P 500. La persona elige el año y la velocidad. También: backtest, momentum, simulador de bolsa.">
+<meta name="claude:search" content="Simulador en español de un plan de inversión con dinero de mentiras: mitad en el S&P 500 y mitad en las 5 empresas con más fuerza, que cambian cada mes. Corre con precios reales del pasado en una gráfica negra y verde contra el S&P 500. La persona elige el año y la velocidad. También: backtest, momentum, simulador de bolsa.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="rapido.css">
 <link rel="stylesheet" href="plan.css">
@@ -12,8 +12,8 @@
 <body>
 <header>
   <nav id="nav" hidden><a href="/cartera.html">Usarlo con Alpaca</a> <a href="/sugerencias.html">Jugar a lo rápido</a></nav>
-  <h1>La mitad en el S&amp;P 500, la mitad en las 5 más fuertes</h1>
-  <p>Empieza con $100 de mentiras. Los precios son reales, del pasado. Una vez al mes la app revisa sola y cambia las empresas que perdieron fuerza.</p>
+  <h1>¿Y si hubieras empezado antes?</h1>
+  <p>$100 de práctica con precios reales del pasado.</p>
 </header>
 <main>
   <p id="message" role="status">Cargando precios…</p>
@@ -49,8 +49,8 @@
       </section>
     </div>
   </div>
-  <section id="truth">
-    <h2>Antes de meter dinero real</h2>
+  <details id="truth">
+    <summary>Antes de meter dinero real</summary>
     <ul>
       <li>Está inflado: son 20 empresas grandes que hoy sabemos que les fue bien. En la vida real la ventaja sería menor, y quizá ninguna.</li>
       <li>Aquí el S&amp;P 500 no cuenta dividendos, que le darían como 2% más al año.</li>
@@ -58,7 +58,7 @@
       <li>Ya incluye 0.1% de costo por cada compra y venta, pero no impuestos.</li>
       <li>El freno de 25% está incluido: deja de comprar y aquí suponemos que reanudas al mes.</li>
     </ul>
-  </section>
+  </details>
 </main>
 <script type="module" src="plan.js"></script>
 </body>

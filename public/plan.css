@@ -1,7 +1,8 @@
 /* Mismos colores que la página del cel. */
-:root { color-scheme: light; --bg: #fff; --deep: #fff; --ink: #1c1b19; --soft: #5d5a53; --line: #e4e0d6; --sky: #6a3fb5; --pink: #16803c; --rest: #a9a496; }
-header { background: #ffc93f; } header p, header a { color: var(--ink); }
-#money { font-weight: 800; } h1 { font-weight: 800; } h2 { font-weight: 700; } #play { color: #fff; } path.sel { stroke-width: 4; }
+:root { --bg: #0b0d0c; --deep: #0b0d0c; --soft: #9aa39e; --line: #242a27; --sky: #8b958f; --pink: #2fae72; --rest: #3a433e; }
+body { font-family: Geist, Inter, system-ui, sans-serif; } header p { margin: 0; } header a { color: var(--soft); }
+h1, #money { font-weight: 500; } #play { background: #12854f; border-color: #12854f; color: #fff; } input[type=range] { accent-color: var(--pink); }
+#truth summary { cursor: pointer; font-size: 20px; font-weight: 500; padding: 12px 0; }
 nav { display: flex; flex-wrap: wrap; gap: 4px 18px; } nav a { padding: 8px 0; }
 #held { list-style: none; margin: 0; padding: 0; }
 #held li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
