@@ -3,8 +3,11 @@
 //
 // La regla más importante: la probabilidad que se enseña se mide solo con jugadas que ya habían terminado
 // en ese momento. Nunca se usa lo que pasó después.
-export const DAILY = { cost: 0.001, target: 0.03, stop: 0.08, maxSteps: 5, slots: 5, minCases: 200, short: 5, long: 200, sameDay: false };
-export const INTRADAY = { cost: 0.001, target: 0.01, stop: 0.015, maxSteps: 78, slots: 5, minCases: 200, short: 12, long: 390, sameDay: true };
+// `trail`: deja subir y vende cuando baja esa parte desde su punto más alto.
+// El 5% y los 60 días se eligieron con 1995-2009 y se comprobaron aparte con 2010-2022.
+export const DAILY = { cost: 0.001, trail: 0.05, stop: 0.08, maxSteps: 60, slots: 5, minCases: 200, short: 5, long: 200, sameDay: false };
+// Estos números del día todavía no se han comprobado con precios reales.
+export const INTRADAY = { cost: 0.001, trail: 0.0075, stop: 0.01, maxSteps: 78, slots: 5, minCases: 200, short: 12, long: 390, sameDay: true };
 
 export const SETUPS = [
   { id: 'oferta', name: 'Viene subiendo y se abarató', why: 'viene subiendo desde hace tiempo y acaba de bajar más de lo normal' },
@@ -49,10 +52,15 @@ export function signals(prices, ind, i, c) {
   return found;
 }
 
-/** ¿Ya hay que salir? Devuelve el motivo o null. `steps` es cuánto lleva dentro. */
-export function exitReason(gain, steps, lastOfDay, c) {
-  if (gain >= c.target) return 'meta';
+/**
+ * ¿Ya hay que salir? Devuelve el motivo o null. `steps` es cuánto lleva dentro y `top` lo más alto que llegó a ganar.
+ * Con `trail` no hay meta: deja correr la ganancia y vende cuando baja esa parte desde su punto más alto.
+ */
+export function exitReason(gain, steps, lastOfDay, c, top = gain) {
   if (gain <= -c.stop) return 'freno';
+  if (c.trail) {
+    if ((1 + gain) / (1 + Math.max(top, 0)) - 1 <= -c.trail) return gain > 0 ? 'bajando' : 'freno';
+  } else if (gain >= c.target) return 'meta';
   if (steps >= c.maxSteps || (c.sameDay && lastOfDay)) return 'tiempo';
   return null;
 }
@@ -60,12 +68,12 @@ export const netGain = (from, to, cost) => (to / from) * (1 - cost) ** 2 - 1;
 
 /** Marcador de cada señal, hecho solo con jugadas terminadas. */
 export function createRecord() {
-  return { open: [], stats: [...SETUPS, 'base'].map(() => ({ n: 0, wins: 0, sum: 0, recent: [], recentSum: 0 })) };
+  return { open: [], stats: [...SETUPS, 'base'].map(() => ({ n: 0, wins: 0, sum: 0, won: 0, recent: [], recentSum: 0 })) };
 }
 const RECENT = 200;
 function add(s, gain) {
   s.n++; s.sum += gain;
-  if (gain > 0) s.wins++;
+  if (gain > 0) { s.wins++; s.won += gain; }
   s.recent.push(gain); s.recentSum += gain;
   if (s.recent.length > RECENT) s.recentSum -= s.recent.shift();
 }
@@ -73,14 +81,16 @@ function add(s, gain) {
 /** Cierra las jugadas de estudio que ya terminaron y abre las nuevas. */
 export function study(record, prices, i, found, lastOfDay, c) {
   record.open = record.open.filter((o) => {
-    if (!exitReason(prices[o.k][i] / o.price - 1, i - o.i, lastOfDay, c)) return true;
+    const gain = prices[o.k][i] / o.price - 1;
+    o.top = Math.max(o.top, gain);
+    if (!exitReason(gain, i - o.i, lastOfDay, c, o.top)) return true;
     add(record.stats[o.s], netGain(o.price, prices[o.k][i], c.cost));
     return false;
   });
   if (c.sameDay && lastOfDay) return;
   const start = (s, k) => {
     // Una empresa no cuenta dos veces la misma señal mientras sigue abierta: inflaría los casos.
-    if (prices[k][i] > 0 && !record.open.some((o) => o.s === s && o.k === k)) record.open.push({ s, k, i, price: prices[k][i] });
+    if (prices[k][i] > 0 && !record.open.some((o) => o.s === s && o.k === k)) record.open.push({ s, k, i, price: prices[k][i], top: 0 });
   };
   for (const [s, k] of found) start(s, k);
   start(SETUPS.length, i % prices.length); // "base": entrar al tanteo
@@ -90,7 +100,7 @@ export function summary(record, s) {
   const x = record.stats[s];
   if (!x.n) return null;
   const sorted = [...x.recent].sort((a, b) => a - b);
-  return { cases: x.n, chance: x.wins / x.n, expected: x.sum / x.n, recent: x.recentSum / x.recent.length, bad: sorted[Math.floor(sorted.length * 0.1)] };
+  return { cases: x.n, chance: x.wins / x.n, expected: x.sum / x.n, whenWins: x.wins ? x.won / x.wins : 0, whenLoses: x.n > x.wins ? (x.sum - x.won) / (x.n - x.wins) : 0, recent: x.recentSum / x.recent.length, bad: sorted[Math.floor(sorted.length * 0.1)] };
 }
 
 /** Solo recomienda si la señal gana después de costos, también últimamente, y mejor que al tanteo. */
@@ -121,7 +131,7 @@ export function enter(w, idea, price, t, c) {
   const money = stake(w, c);
   if (w.open.length >= c.slots || money < 1 || !(price > 0) || w.open.some((o) => o.key === idea.key)) return false;
   w.cash -= money;
-  w.open.push({ key: idea.key, setup: SETUPS[idea.s].id, price, last: price, t, money, promised: idea.expected });
+  w.open.push({ key: idea.key, setup: SETUPS[idea.s].id, price, last: price, top: 0, t, money, promised: idea.expected });
   return true;
 }
 export function close(w, o, price, t, reason, c) {
@@ -137,7 +147,9 @@ export function close(w, o, price, t, reason, c) {
 export function settle(w, t, priceOf, stepsOf, lastOfDay, c) {
   for (const o of [...w.open]) {
     o.last = priceOf(o.key) ?? o.last;
-    const reason = exitReason(o.last / o.price - 1, stepsOf(o), lastOfDay, c);
+    const gain = o.last / o.price - 1;
+    o.top = Math.max(o.top ?? 0, gain);
+    const reason = exitReason(gain, stepsOf(o), lastOfDay, c, o.top);
     if (reason) close(w, o, o.last, t, reason, c);
   }
   w.value = w.cash + w.open.reduce((a, o) => a + (o.money * o.last) / o.price, 0);

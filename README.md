@@ -65,8 +65,8 @@ Cómo leerla:
 
 "Encontré esta empresa, mete tanto, gana 6 de cada 10". Se acepta una por una o se deja en automático. El dinero es de mentiras y vive en la app: no manda órdenes a Alpaca.
 
-- **Practicar:** días reales de 1995 a 2022, sin claves ni cuenta. Meta +3%, freno -8%, máximo 5 días.
-- **En vivo:** precios de Alpaca cada 5 minutos. Meta +1%, freno -1.5%, y vende todo antes del cierre. Necesita claves y la app prendida.
+- **Practicar:** días reales de 1995 a 2022, sin claves ni cuenta. Deja subir y vende cuando baja 5% desde su punto más alto, o a los 60 días de bolsa.
+- **En vivo:** precios de Alpaca cada 5 minutos. Vende cuando baja 0.75% desde su punto más alto y cierra todo antes del cierre. Necesita claves y la app prendida. Esos números no se han comprobado con precios reales.
 - Las probabilidades se miden solo con jugadas que ya habían terminado en ese momento. Solo sugiere señales con 200 casos o más, que ganen después de costos, también últimamente, y más que al tanteo.
 - No usa noticias ni datos de las empresas. Las señales están en `src/engine/ideas.js`.
 

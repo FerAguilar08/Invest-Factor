@@ -17,7 +17,7 @@ test('las probabilidades no ven el futuro', () => {
   assert.deepEqual(run(prices, 700), run(changed, 700));
 });
 test('no sugiere con pocos casos ni si la señal pierde', () => {
-  const r = createRecord(), fill = (s, n, gain) => Object.assign(r.stats[s], { n, wins: gain > 0 ? n : 0, sum: n * gain, recent: Array(200).fill(gain), recentSum: 200 * gain });
+  const r = createRecord(), fill = (s, n, gain) => Object.assign(r.stats[s], { n, wins: gain > 0 ? n : 0, sum: n * gain, won: Math.max(0, n * gain), recent: Array(200).fill(gain), recentSum: 200 * gain });
   fill(SETUPS.length, 500, 0.001);
   fill(0, 50, 0.02); fill(1, 500, -0.01); fill(2, 500, 0.0005);
   assert.equal(recommend(r, [[0, 0], [1, 1], [2, 2]], DAILY).length, 0);
@@ -26,11 +26,21 @@ test('no sugiere con pocos casos ni si la señal pierde', () => {
   r.stats[0].recentSum = 200 * 0.004;
   assert.ok(Math.abs(recommend(r, [[0, 0]], DAILY)[0].expected - 0.004) < 1e-9);
 });
+test('deja correr la ganancia y vende cuando empieza a bajar', () => {
+  const c = { ...DAILY, trail: 0.05, stop: 0.08, maxSteps: 60 }, w = createWallet();
+  enter(w, { key: 'A', s: 0, expected: 0.01 }, 100, 0, c);
+  [110, 130, 125].forEach((p, i) => settle(w, i + 1, () => p, () => i + 1, false, c));
+  assert.equal(w.open.length, 1);
+  settle(w, 4, () => 123, () => 4, false, c);
+  assert.equal(w.closed[0].reason, 'bajando');
+  assert.ok(Math.abs(w.closed[0].gain - netGain(100, 123, 0.001)) < 1e-9);
+});
 test('la cartera vende en la meta, en el freno y por tiempo, y cobra costos', () => {
+  const FIXED = { ...DAILY, trail: 0, target: 0.03, stop: 0.08, maxSteps: 5 };
   const idea = (key) => ({ key, s: 0, expected: 0.005 }), w = createWallet();
   assert.ok(enter(w, idea('A'), 100, 0, DAILY)); assert.ok(enter(w, idea('B'), 100, 0, DAILY)); assert.ok(enter(w, idea('C'), 100, 0, DAILY));
   assert.equal(enter(w, idea('A'), 100, 0, DAILY), false);
-  const at = (t, p) => settle(w, t, (k) => p[k], (o) => t - o.t, false, DAILY);
+  const at = (t, p) => settle(w, t, (k) => p[k], (o) => t - o.t, false, FIXED);
   at(1, { A: 104, B: 90, C: 101 });
   assert.deepEqual(w.closed.map((x) => x.reason), ['freno', 'meta']);
   at(5, { C: 101 });

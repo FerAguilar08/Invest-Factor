@@ -14,7 +14,7 @@ const COMPANY = {
   JNJ: 'Johnson & Johnson', JPM: 'JPMorgan', KO: 'Coca-Cola', LLY: 'Eli Lilly', MRK: 'Merck', MSFT: 'Microsoft', PEP: 'PepsiCo',
   PFE: 'Pfizer', PG: 'Procter & Gamble', RRC: 'Range Resources', UNH: 'UnitedHealth', WMT: 'Walmart', XOM: 'ExxonMobil',
 };
-const REASON = { meta: 'Llegó a su meta', freno: 'Se activó el freno', tiempo: 'Se acabó su tiempo', 'tú': 'La vendiste tú' };
+const REASON = { meta: 'Llegó a su meta', bajando: 'Subió y empezó a bajar', freno: 'Se activó el freno', tiempo: 'Se acabó su tiempo', 'tú': 'La vendiste tú' };
 
 // ---------- Práctica: días reales del pasado, uno por uno ----------
 const past = {
@@ -102,8 +102,8 @@ function render() {
     return el('article', {},
       el('h2', { textContent: v.name(x.key) }),
       el('p', { textContent: `${SETUPS[x.s].why[0].toUpperCase()}${SETUPS[x.s].why.slice(1)}.` }),
-      el('dl', {}, fact('Mete', usd(money)), fact('Gana', of100(x.chance)), fact('Ganancia promedio', `${signed(money * x.expected)} (${pct(x.expected)})`), fact('En una mala', `${signed(money * x.bad)} o peor`)),
-      el('small', { textContent: `Medido en ${x.cases.toLocaleString('es-MX')} casos anteriores, ya con costos. Al tanteo gana ${of100(x.base)}.` }),
+      el('dl', {}, fact('Mete', usd(money)), fact('Gana', of100(x.chance)), fact('Cuando gana', `${signed(money * x.whenWins)} (${pct(x.whenWins)})`), fact('Cuando pierde', `${signed(money * x.whenLoses)} (${pct(x.whenLoses)})`)),
+      el('small', { textContent: `Juntando buenas y malas: ${pct(x.expected)} por jugada, ya con costos. Medido en ${x.cases.toLocaleString('es-MX')} casos anteriores.` }),
       el('div', { className: 'act' },
         el('button', { className: 'no', textContent: 'No', onclick: () => act('skip', x.key) }),
         el('button', { className: 'yes', textContent: 'Sí jalo', onclick: () => act('take', x.key) })));
@@ -126,9 +126,9 @@ function render() {
   if (w.n && w.n < 100) parts.push('Son pocas jugadas para saber si es bueno o suerte.');
   if (v.still != null && past.i > past.first) parts.push(`Si hubieras repartido los $100 entre las 20 empresas sin moverte, tendrías ${usd(v.still)}.`);
   $('verdict').textContent = parts.join(' ');
-  const time = c.sameDay ? 'Vende todo antes de que cierre la bolsa.' : `Si no pasa nada en ${c.maxSteps} días, vende.`;
+  const time = c.sameDay ? 'Vende todo antes de que cierre la bolsa.' : `A los ${c.maxSteps} días de bolsa vende, pase lo que pase.`;
   $('rules').replaceChildren(...[
-    `Si sube ${c.target * 100}%, vende y agarra la ganancia.`, `Si baja ${c.stop * 100}%, vende para no perder más. Puede bajar más de eso antes de alcanzar a vender.`, time,
+    `Mientras siga subiendo, no vende.`, `Vende cuando baja ${c.trail * 100}% desde su punto más alto. Puede bajar más antes de alcanzar a vender.`, 'Pierde seguido, pero poquito. La idea es que las que suben mucho paguen por las demás.', time,
     `Mete máximo una quinta parte en cada empresa.`,
     'Solo sugiere si esa señal ha ganado después de costos y mejor que al tanteo.',
     mode === 'past' ? 'Cada día solo conoce lo que ya había pasado. Usa empresas que hoy sabemos que sobrevivieron, y eso lo ayuda.' : 'No revisa todavía noticias ni ganancias de las empresas, solo cómo se mueve su precio.',
