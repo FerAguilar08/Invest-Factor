@@ -12,6 +12,7 @@ export function buildCard(o, { signal, closes, config, news = [] }) {
     const top = config.stockSlots;
     if (o.side === 'sell') {
       if (o.funding) card.why.push('Se vende un poco de lo que más creció para pagar las otras compras.');
+      else if (o.all && signal?.avoid) card.why.push(`La IA la apartó por una noticia: ${signal.avoid}`);
       else if (o.all) card.why.push(signal ? `Bajó al lugar ${signal.rank} de ${config.stocks.length}. El plan solo tiene las ${top} más fuertes.` : 'Ya no hay suficientes datos para analizarla, así que sale del plan.');
       else card.why.push('Creció más que las demás y ya pesa de más. Se vende el excedente.');
       card.risks.push('Puede volver a subir después de venderla.', 'Vender puede generar impuestos cuando sea dinero real.');
@@ -19,7 +20,7 @@ export function buildCard(o, { signal, closes, config, news = [] }) {
     }
     if (isStock) {
       card.why.push(`Es la número ${signal.rank} de ${config.stocks.length} en fuerza: cambió ${signal.momentum < 0 ? '-' : '+'}${pct(signal.momentum)} en un año, sin contar el último mes.`);
-      card.risks.push('Es una sola empresa: una mala noticia la puede tirar de un día para otro.', 'La app todavía no revisa sus ganancias ni su deuda. Solo mira el precio.');
+      card.risks.push('Es una sola empresa: una mala noticia la puede tirar de un día para otro.', 'La app todavía no revisa sus ganancias ni su deuda.');
     } else {
       card.why.push('Son las 500 empresas más grandes de EE.UU. juntas. Es la base del plan: la mitad de tu dinero.');
       card.risks.push('Si toda la bolsa cae, esto también cae. En 2008 perdió más de la mitad.');
@@ -47,7 +48,7 @@ export function buildCard(o, { signal, closes, config, news = [] }) {
     if (isStock) {
       card.why.push(`Subió ${pct(signal.momentum)} en 12 meses (sin contar el último).`);
       card.why.push(`Quedó en el lugar ${signal.rank} de ${config.stocks.length} al comparar subida contra qué tan movida es.`);
-      card.risks.push('Es una sola empresa: una mala noticia la puede tirar de un día para otro.', 'La app todavía no revisa sus ganancias ni su deuda. Solo mira el precio.');
+      card.risks.push('Es una sola empresa: una mala noticia la puede tirar de un día para otro.', 'La app todavía no revisa sus ganancias ni su deuda.');
     } else {
       card.why.push('Reparte tu dinero entre miles de empresas en vez de apostarle a una.');
       card.risks.push('Si toda la bolsa cae, esto también cae.');

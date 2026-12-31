@@ -20,15 +20,16 @@ export function ranking({ closes, dates, today, end = dates.length, stocks }) {
 }
 
 /** Devuelve lo mismo que `decide` de strategy.js, para que la app y las pruebas lo usen igual. */
-export function decideStrong({ closes, dates, today, positions, cash, config: c, paused = false, end = null }) {
+export function decideStrong({ closes, dates, today, positions, cash, config: c, paused = false, end = null, avoid = {} }) {
   const e = end ?? dates.length;
   const ranked = ranking({ closes, dates, today, end: e, stocks: c.stocks });
   const equity = cash + Object.values(positions).reduce((a, b) => a + b, 0);
   if (ranked.length < c.stockSlots) throw new Error('No hay suficientes precios para escoger empresas.');
   const signals = {};
-  ranked.forEach((x, i) => { signals[x.symbol] = { momentum: x.strength, rank: i + 1 }; });
+  ranked.forEach((x, i) => { signals[x.symbol] = { momentum: x.strength, rank: i + 1, ...(avoid[x.symbol] && { avoid: avoid[x.symbol].reason }) }; });
   const targets = { ...c.core };
-  const picks = new Set(ranked.slice(0, c.stockSlots).map((x) => x.symbol));
+  // Lo que la IA apartó por una noticia grave no entra: toma su lugar la siguiente más fuerte.
+  const picks = new Set(ranked.filter((x) => !avoid[x.symbol]).slice(0, c.stockSlots).map((x) => x.symbol));
   for (const s of c.stocks) targets[s] = picks.has(s) ? c.stockWeight : 0;
 
   const sells = [], buys = [];

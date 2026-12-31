@@ -1,14 +1,20 @@
 // npm run phone -- <carpeta>
-// Lee choices.json y memory.json de la carpeta (si existen), hace una revisión y escribe state.json y memory.json.
+// npm run phone -- <carpeta> --news   -> solo enseña las noticias que la IA debe leer antes
+// Lee choices.json, memory.json y ai.json de la carpeta (si existen), hace una revisión y escribe state.json y memory.json.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Alpaca } from '../src/broker/alpaca.js';
-import { review } from '../src/phone.js';
+import { headlines, review } from '../src/phone.js';
 
 const dir = process.argv[2];
 if (!dir) throw new Error('Falta la carpeta.');
 const read = (n) => { const f = join(dir, n); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; };
-const { state, memory } = await review({ broker: Alpaca.fromEnv(), choices: read('choices.json'), memory: read('memory.json') });
+if (process.argv.includes('--news')) {
+  const saved = read('memory.json')?.state.find((r) => r.key === 'avoid');
+  console.log(JSON.stringify(await headlines(Alpaca.fromEnv(), { avoid: saved ? JSON.parse(saved.value) : {} }), null, 1));
+  process.exit();
+}
+const { state, memory } = await review({ broker: Alpaca.fromEnv(), ai: read('ai.json'), choices: read('choices.json'), memory: read('memory.json') });
 writeFileSync(join(dir, 'state.json'), JSON.stringify(state));
 writeFileSync(join(dir, 'memory.json'), JSON.stringify(memory));
 const list = (name, items) => items.length && console.log(name, items.map((p) => `${p.side ?? ''} ${p.name} $${(p.amount ?? p.value).toFixed(2)}`).join(' | '));

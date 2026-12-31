@@ -43,6 +43,8 @@ function render() {
     : pending.some((p) => !answerOf(p)) ? 'Espera tu respuesta'
     : pending.length ? `Se hace ${later()}`
     : s.preview.length ? `${mode === 'auto' ? 'Próxima operación:' : 'Te consulta'} ${later()}` : `Próxima revisión: ${later()}`);
+  $('ai').hidden = !on || !s.ai?.summary;
+  $('ai').textContent = s.ai?.summary ? `IA: ${s.ai.summary}` : '';
   $('ask').hidden = !on;
   $('ask').disabled = !ready;
   $('ask').textContent = mode === 'manual' ? 'Volver a automático' : 'Pedir mi permiso antes';

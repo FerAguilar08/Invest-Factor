@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Alpaca } from '../src/broker/alpaca.js';
-import { review } from '../src/phone.js';
+import { nextReview, review } from '../src/phone.js';
 import { fakeAlpaca, weekdays } from './fake-alpaca.js';
 import { STRONG } from '../src/engine/config.js';
 
@@ -15,7 +15,7 @@ async function setup(t) {
   const now = () => Date.parse(`${dates[fake.state.day]}T16:00:00Z`);
   let memory = null;
   // Cada revisión arranca de cero y solo recuerda lo guardado, como en la vida real.
-  const go = async (choices) => { const r = await review({ broker, choices, memory, wait: 1, now }); memory = JSON.parse(JSON.stringify(r.memory)); return JSON.parse(JSON.stringify(r.state)); };
+  const go = async (choices, ai) => { const r = await review({ broker, choices, ai, memory, wait: 1, now }); memory = JSON.parse(JSON.stringify(r.memory)); return JSON.parse(JSON.stringify(r.state)); };
   return { fake, prices, now, go };
 }
 
@@ -76,4 +76,31 @@ test('cel: apagar no compra, y el freno se recuerda hasta reanudar', async (t) =
   assert.equal((await go({ mode: 'auto' })).paused, true);
   const resumeAt = now();
   assert.equal((await go({ mode: 'auto', resumeAt })).paused, false);
+});
+test('IA: aparta una empresa el mismo día, entra la siguiente, y no puede hacer más que eso', async (t) => {
+  const { fake, go } = await setup(t);
+  const a = await go({ mode: 'auto' });
+  const top = a.positions.filter((p) => p.symbol !== 'SPY').map((p) => p.symbol);
+  const n = fake.state.orders.length;
+  const b = await go({ mode: 'auto' }, { summary: 'Aparté una.', avoid: [{ symbol: top[0], reason: 'Fraude contable' }, { symbol: 'SPY', reason: 'x' }, { symbol: 'NOPE', reason: 'x' }, { symbol: top[1], reason: '' }] });
+  assert.deepEqual(b.avoid.map((x) => x.symbol), [top[0]]);
+  assert.deepEqual(fake.state.orders.slice(n).map((o) => o.side), ['sell', 'buy']);
+  assert.ok(b.positions.length === 6 && !b.positions.some((p) => p.symbol === top[0]));
+  assert.equal(b.ai.summary, 'Aparté una.');
+  const c = await go({ mode: 'auto' }, { summary: 'Muchas.', avoid: top.slice(1).map((symbol) => ({ symbol, reason: 'x' })) });
+  assert.equal(c.avoid.length, 2);
+});
+test('IA: lo apartado se recuerda y no vuelve a comprarse', async (t) => {
+  const { fake, go } = await setup(t);
+  fake.state.open = false;
+  const a = await go({ mode: 'auto' }), out = a.preview.find((p) => p.symbol !== 'SPY').symbol;
+  const b = await go({ mode: 'auto' }, { summary: '', avoid: [{ symbol: out, reason: 'Quiebra' }] });
+  assert.ok(b.preview.length === 6 && !b.preview.some((p) => p.symbol === out));
+  fake.state.open = true;
+  assert.ok(!(await go({ mode: 'auto' })).positions.some((p) => p.symbol === out));
+});
+test('la siguiente revisión es la que sigue del día, o la del próximo día hábil', () => {
+  const nextOpen = '2027-01-04T09:30:00-05:00', at = (x) => new Date(nextReview({ open: true, nextOpen }, Date.parse(x))).toISOString();
+  assert.equal(at('2026-12-31T09:48:00-05:00'), '2026-12-31T17:47:00.000Z');
+  assert.equal(at('2026-12-31T15:48:00-05:00'), '2027-01-04T14:47:00.000Z');
 });

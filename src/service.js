@@ -4,7 +4,7 @@ import { maxDrawdown } from './engine/indicators.js';
 import { STRONG, NAMES, symbolsOf, maxWeight } from './engine/config.js';
 import { buildCard } from './cards.js';
 
-const DAY = 864e5;
+const DAY = 864e5, MAX_AVOID = 2;
 export class UserError extends Error {}
 
 export class Service {
@@ -15,6 +15,22 @@ export class Service {
   }
   get mode() { return this.store.get(this.user, 'mode', 'off'); }
   get paused() { return this.store.get(this.user, 'paused', false); }
+  /** Empresas que la IA apartó y siguen vigentes: { SYM: { reason, until } } */
+  get avoid() { return Object.fromEntries(Object.entries(this.store.get(this.user, 'avoid', {})).filter(([, a]) => a.until > this.now())); }
+  /** La IA solo puede esto: apartar pocas empresas de la lista por un mes, o quitar ese aviso. No escoge ni decide cantidades. */
+  applyAi({ avoid = [], clear = [] }) {
+    const now = this.avoid;
+    let changed = false;
+    for (const s of clear) if (now[s]) { delete now[s]; changed = true; this.log('ai', `La IA volvió a permitir ${NAMES[s] ?? s}.`); }
+    for (const { symbol, reason } of avoid) {
+      if (now[symbol] || !this.config.stocks.includes(symbol) || typeof reason !== 'string' || !reason.trim() || Object.keys(now).length >= MAX_AVOID) continue;
+      now[symbol] = { reason: reason.trim().slice(0, 160), until: this.now() + 30 * DAY };
+      changed = true;
+      this.log('ai', `La IA apartó ${NAMES[symbol] ?? symbol}: ${now[symbol].reason}`);
+    }
+    this.store.set(this.user, 'avoid', now);
+    if (changed) this.store.set(this.user, 'lastRun', null); // se vuelve a calcular hoy mismo
+  }
   log(kind, text) { this.store.log(this.user, kind, text, this.now()); }
 
   // Una sola operación a la vez: así dos clics o dos revisiones no se pisan.
@@ -159,7 +175,7 @@ export class Service {
       const known = new Set(symbolsOf(config));
       const mine = Object.fromEntries(positions.filter((p) => known.has(p.symbol)).map((p) => [p.symbol, p.value]));
       const input = { closes, positions: mine, cash: account.cash, config, paused: this.paused };
-      const plan = config.plan === 'strong' ? decideStrong({ ...input, dates: calendar, today: clock.date }) : decide(input);
+      const plan = config.plan === 'strong' ? decideStrong({ ...input, dates: calendar, today: clock.date, avoid: this.avoid }) : decide(input);
 
       store.closePending(user, this.now(), 'Llegó un análisis más nuevo');
       const rejected = store.proposals(user, ['rejected']).filter((p) => this.now() - p.updated_at < 7 * DAY);
