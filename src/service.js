@@ -8,6 +8,7 @@ import { growth, markOf } from './marks.js';
 import { startShadow, stepShadow } from './shadow.js';
 
 const DAY = 864e5, MAX_AVOID = 2, JOURNAL = 80;
+const priceOf = (p) => p.value / Number(p.qty);
 export class UserError extends Error {}
 
 export class Service {
@@ -263,7 +264,8 @@ export class Service {
   async #followPlan(history, clock, account, positions) {
     const { store, user } = this, old = store.get(user, 'shadow');
     const symbols = [...new Set([...symbolsOf(STRONG), ...positions.map((p) => p.symbol), ...Object.keys(old?.held ?? {})])].filter((s) => history[s]);
-    const marks = await this.#marks(history, symbols);
+    // Lo que ya se tiene se mide con el precio de Alpaca, el mismo de la cuenta: así la diferencia es solo de decisiones.
+    const marks = { ...(await this.#marks(history, symbols)), ...Object.fromEntries(positions.filter((p) => history[p.symbol]?.length).map((p) => [p.symbol, markOf(history[p.symbol], priceOf(p))])) };
     const start = old ?? startShadow({ cash: account.cash, positions: positions.filter((p) => marks[p.symbol]), marks, today: clock.date });
     const next = stepShadow(start, { history, marks, today: clock.date, open: clock.open });
     store.set(user, 'shadow', next);
@@ -329,13 +331,13 @@ export class Service {
    * Cada precio se guarda contra el último cierre, a la misma hora que el valor de la cuenta. Así la comparación
    * es pareja y los dividendos, que Alpaca descuenta después de los cierres pasados, no la mueven.
    */
-  async #index(today, invested) {
+  async #index(today, positions) {
     const { store, user } = this;
     const spy = (await this.#history(today)).SPY, ref = spy.at(-1);
     if (!ref) throw new Error('no hay precios.');
-    const mark = markOf(spy, await this.broker.price('SPY'));
+    const own = positions.find((p) => p.symbol === 'SPY'), price = own ? priceOf(own) : await this.broker.price('SPY'), mark = markOf(spy, price);
     const saved = store.get(user, 'index') ?? { start: null, days: {} };
-    if (invested && !saved.start) saved.start = { ...mark, day: today };
+    if (positions.length && !saved.start) saved.start = { ...mark, day: today, at: this.now(), price };
     saved.days[today] = mark;
     store.set(user, 'index', saved);
     const close = (date) => spy.findLast((b) => b.date <= date)?.close, value = (m) => close(m.date) * m.ratio;
@@ -352,7 +354,7 @@ export class Service {
       const baseline = store.get(user, 'baseline');
       const snaps = store.snapshots(user);
       let index = () => null, warning = null, plan = null, journal = [];
-      try { index = await this.#index(clock.date, positions.length > 0); } catch (e) { warning = `No se pudo comparar con el S&P 500: ${e.message}`; }
+      try { index = await this.#index(clock.date, positions); } catch (e) { warning = `No se pudo comparar con el S&P 500: ${e.message}`; }
       if (this.config.plan === 'ai') {
         try {
           const history = await this.#history(clock.date);

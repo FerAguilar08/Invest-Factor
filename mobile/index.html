@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Invest Factor</title>
-<meta name="claude:search" content="App en español para invertir con dinero de práctica desde el celular. El total va grande sobre una foto de la Tierra de noche; abajo, en paneles de vidrio, un botón verde deja que una inteligencia artificial decida qué comprar y vender, con sus razones, y una barra muestra en qué está el dinero. También puede pedir aprobación antes de cada compra. Diseño oscuro y minimalista con luz verde. También: paper trading, portafolio, robo advisor.">
+<meta name="claude:search" content="App en español para invertir con dinero de práctica desde el celular. El total va grande sobre una foto de la Tierra de noche; abajo, en paneles de vidrio, un botón verde deja que una inteligencia artificial decida qué comprar y vender, con sus razones; otra pestaña tiene la gráfica de rendimiento contra el S&amp;P 500 y una barra muestra en qué está el dinero. También puede pedir aprobación antes de cada compra. Diseño oscuro y minimalista con luz verde. También: paper trading, portafolio, robo advisor.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -16,14 +16,14 @@
 <p id="message" role="status">Cargando…</p>
 <main id="app" hidden>
   <header><strong>Invest Factor</strong><span>Cuenta de práctica</span></header>
+  <div id="home">
   <section id="top">
-    <p id="money"></p>
+    <p id="money" class="big"></p>
     <p id="change"></p>
   </section>
   <section id="control" class="glass">
     <button id="power" role="switch"><span id="power-text"></span><i></i></button>
     <p id="next" role="status"></p>
-    <p id="ai" hidden></p>
     <button id="ask" class="quiet"></button>
   </section>
   <section id="brake" class="glass" hidden>
@@ -43,16 +43,45 @@
     <h2>Lo que decidió la IA</h2>
     <div id="decisions"></div>
   </section>
-  <details id="more" class="glass">
-    <summary>Rendimiento e historial</summary>
-    <div id="chart"></div>
-    <p id="verdict"></p>
-    <ul id="events"></ul>
+  </div>
+  <div id="stats" hidden>
+    <section class="hero">
+      <h1 id="s-label"></h1>
+      <p id="s-gain" class="big"></p>
+      <p id="s-sub"></p>
+    </section>
+    <section class="glass" id="graph">
+      <div id="extent"><span></span><span></span></div>
+      <div id="chart"></div>
+      <div id="ends"><span></span><span></span></div>
+      <div id="ranges" role="group" aria-label="Periodo"></div>
+      <div id="rivals"></div>
+      <p id="verdict"></p>
+    </section>
+    <section id="tiles"></section>
+    <section class="glass" id="parts">
+      <h2>Qué suma y qué resta</h2>
+      <div id="gains"></div>
+    </section>
+    <section class="glass" id="safety">
+      <h2>Freno</h2>
+      <div id="gauge" aria-hidden="true"><i></i></div>
+      <p id="gauge-text"></p>
+    </section>
+    <section class="glass">
+      <h2>Movimientos</h2>
+      <ul id="events"></ul>
+      <button id="all" class="quiet"></button>
+    </section>
     <p id="checked"></p>
-    <p><a href="https://claude.ai/artifact/KBsJaSVbkTLf8V5Mi8cn2a">Practicar con años pasados</a></p>
-  </details>
+    <p class="foot"><a href="https://claude.ai/artifact/KBsJaSVbkTLf8V5Mi8cn2a">Practicar con años pasados</a></p>
+  </div>
   <p id="warn">Invertir tiene riesgo. Puedes perder dinero.</p>
 </main>
+<nav id="tabs" class="glass" hidden>
+  <button id="tab-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Inicio</button>
+  <button id="tab-stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 3 7-9M15 5h5v5"/></svg>Rendimiento</button>
+</nav>
 <dialog id="info" class="glass" aria-labelledby="info-name">
   <h2 id="info-name"></h2>
   <p id="info-amount"></p>

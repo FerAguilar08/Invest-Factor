@@ -18,7 +18,7 @@ export function randomPrices(days, seed = 7) {
 
 export async function fakeAlpaca({ dates, prices, cash = 100 }) {
   const state = { day: dates.length - 1, open: true, cash, qty: {}, orders: [], account: 'paper-1', dropNextResponse: false, fill: true, onlyIex: false };
-  const price = (s) => prices[s][state.day];
+  const price = (s) => (s === 'SPY' && state.spyNow) || prices[s][state.day];
   const equity = () => state.cash + Object.entries(state.qty).reduce((a, [s, q]) => a + q * price(s), 0);
   const cost = {};
   const fill = (o) => {
@@ -38,6 +38,7 @@ export async function fakeAlpaca({ dates, prices, cash = 100 }) {
     if (req.headers['apca-api-key-id'] !== 'k' || req.headers['apca-api-secret-key'] !== 's') return json({ message: 'unauthorized' }, 401);
     const path = url.pathname;
     if (path === '/v2/account') return json({ id: state.account, status: 'ACTIVE', cash: String(state.cash), equity: String(equity()), trading_blocked: false, account_blocked: false });
+    if (path === '/v2/account/portfolio/history') return state.history ? json(state.history) : json({ message: 'no hay' }, 404);
     if (path === '/v2/clock') return json({ is_open: state.open, timestamp: `${dates[state.day]}T11:00:00-05:00`, next_open: `${dates[state.day]}T09:30:00-05:00` });
     if (path === '/v2/positions') return json(Object.entries(state.qty).map(([symbol, q]) => ({ symbol, qty: String(q), market_value: String(q * price(symbol)), cost_basis: String(cost[symbol]), unrealized_pl: String(q * price(symbol) - cost[symbol]) })));
     if (path === '/v2/orders:by_client_order_id') { const o = state.orders.find((x) => x.client_order_id === url.searchParams.get('client_order_id')); return o ? json(o) : json({ message: 'not found' }, 404); }
@@ -61,7 +62,7 @@ export async function fakeAlpaca({ dates, prices, cash = 100 }) {
       const names = Object.keys(bars), half = Math.ceil(names.length / 2), second = url.searchParams.get('page_token');
       return json({ bars: Object.fromEntries((second ? names.slice(half) : names.slice(0, half)).map((n) => [n, bars[n]])), next_page_token: second ? null : 'p2' });
     }
-    if (path === '/v2/stocks/trades/latest') return state.noPrice ? json({ message: 'sin datos' }, 500) : json({ trades: Object.fromEntries(url.searchParams.get('symbols').split(',').filter((s) => prices[s]).map((s) => [s, { p: (s === 'SPY' && state.spyNow) || price(s) }])) });
+    if (path === '/v2/stocks/trades/latest') return state.noPrice ? json({ message: 'sin datos' }, 500) : json({ trades: Object.fromEntries(url.searchParams.get('symbols').split(',').filter((s) => prices[s]).map((s) => [s, { p: price(s) }])) });
     if (path === '/v1beta1/news') return json({ news: [] });
     json({ message: `sin ruta ${path}` }, 404);
   });

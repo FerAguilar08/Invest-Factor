@@ -44,6 +44,11 @@ export class Alpaca {
     const a = await this.trade('/v2/account');
     return { id: a.id, cash: Number(a.cash), equity: Number(a.equity), blocked: a.trading_blocked || a.account_blocked || a.status !== 'ACTIVE' };
   }
+  /** Cuánto valía la cuenta durante el día: { base, points: [{t, value}] }. `base` es el cierre anterior. */
+  async equityHistory(period, timeframe) {
+    const h = await this.trade(`/v2/account/portfolio/history?${new URLSearchParams({ period, timeframe, intraday_reporting: 'market_hours' })}`);
+    return { base: h.base_value, points: (h.timestamp ?? []).map((t, i) => ({ t: t * 1000, value: h.equity[i] })) };
+  }
   async positions() {
     return (await this.trade('/v2/positions')).map((p) => ({
       symbol: p.symbol, qty: p.qty, value: Number(p.market_value), cost: Number(p.cost_basis), gain: Number(p.unrealized_pl),

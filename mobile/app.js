@@ -1,8 +1,7 @@
 // Página del cel. Lee "app/state" (lo escribe la revisión diaria) y guarda en "app/choices" lo que la persona elige.
-const $ = (id) => document.getElementById(id);
-const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-const usd = (x, cents = false) => x.toLocaleString('es-MX', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
-const clock = (t) => new Date(t).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\./g, '').replace(/(\d)\s+([ap])\s*m/i, '$1 $2m');
+import { $, clock, el, usd } from './util.js';
+import { renderStats } from './stats.js';
+
 const when = (t) => {
   const d = new Date(t), days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
   return `${days === 0 ? 'hoy' : days === 1 ? 'mañana' : `el ${d.toLocaleDateString('es-MX', { weekday: 'long' })}`} ${clock(t)}`;
@@ -44,8 +43,6 @@ function render() {
     : pending.some((p) => !answerOf(p)) ? 'Espera tu respuesta'
     : pending.length ? `Se hace ${later()}`
     : s.preview.length ? `${mode === 'auto' ? 'Próxima operación:' : 'Te consulta'} ${later()}` : `Próxima revisión: ${later()}`);
-  $('ai').hidden = !on || !s.ai?.summary;
-  $('ai').textContent = s.ai?.summary ? `IA: ${s.ai.summary}` : '';
   $('ask').hidden = !on;
   $('ask').disabled = !ready;
   $('ask').textContent = mode === 'manual' ? 'Volver a automático' : 'Pedir mi permiso antes';
@@ -59,9 +56,7 @@ function render() {
   $('cards').replaceChildren(...pending.map(card));
   holdings(on);
   decisions();
-  $('events').replaceChildren(...s.events.slice(0, 6).map((e) => el('li', {}, el('span', { textContent: e.text }), el('small', { textContent: new Date(e.at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) }))));
-  $('checked').textContent = `Números de ${new Date(s.checkedAt).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}, ${clock(s.checkedAt)}.`;
-  versus();
+  drawStats();
 }
 
 function card(p) {
@@ -136,33 +131,25 @@ function info(p) {
   $('info').showModal();
 }
 
-function versus() {
-  const rows = state.series.filter((r) => r.sp500 != null), box = $('chart');
-  if (rows.length < 2) { $('verdict').textContent = state.warning ? 'Ahorita no se pudo comparar con el S&P 500.' : 'Mañana empieza tu gráfica.'; box.replaceChildren(); return; }
-  const last = rows.at(-1), gap = last.app - last.sp500, keys = ['sp500', ...(rows.every((r) => r.plan != null) ? ['plan'] : []), 'app'];
-  const against = (x, name) => (Math.abs(x) < 1 ? `igual que ${name}` : `${usd(Math.abs(x))} ${x > 0 ? 'arriba' : 'abajo'} de${name.startsWith('el ') ? name.slice(1) : ` ${name}`}`);
-  $('verdict').textContent = `Vas ${against(gap, 'el S&P 500')}${keys.includes('plan') ? ` y la IA va ${against(last.app - last.plan, 'el plan de antes')}` : ''}.${rows.length < 250 ? ' Todavía es muy pronto.' : ''}`;
-  const NS = 'http://www.w3.org/2000/svg', W = box.clientWidth || 340, H = 168, R = 62;
-  const mk = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text) n.textContent = text; return n; };
-  const all = rows.flatMap((r) => keys.map((k) => r[k])), lo = Math.min(...all), hi = Math.max(...all);
-  const x = (i) => 3 + (i / (rows.length - 1)) * (W - R - 6), y = (v) => 14 + (1 - (v - lo) / (hi - lo || 1)) * (H - 28);
-  const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Tu dinero comparado con el S&P 500 y con el plan de antes' });
-  for (const k of keys) svg.append(mk('path', { class: `l-${k}`, d: rows.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(r[k]).toFixed(1)}`).join('') }));
-  // Los nombres nunca se enciman: se separan al menos 20 px, sin salirse de la gráfica.
-  const names = keys.map((k) => ({ text: { app: 'Tú', sp500: 'S&P', plan: 'Antes' }[k], at: y(last[k]) + 5 })).sort((a, b) => a.at - b.at);
-  names.forEach((n, i) => { n.at = Math.max(n.at, 14, i ? names[i - 1].at + 20 : 0); });
-  names.toReversed().forEach((n, i, all) => { n.at = Math.min(n.at, H - 6, i ? all[i - 1].at - 20 : H); });
-  svg.append(...names.map((n) => mk('text', { x: W - R + 8, y: n.at }, n.text)));
-  box.replaceChildren(svg);
-}
-
 $('power').addEventListener('click', () => save({ mode: modeNow() === 'off' ? 'auto' : 'off' }));
 $('ask').addEventListener('click', () => save({ mode: modeNow() === 'manual' ? 'auto' : 'manual' }));
 $('resume').addEventListener('click', () => save({ resumeAt: Date.now() }));
 $('close').addEventListener('click', () => $('info').close());
 $('info').addEventListener('click', (e) => { if (e.target === $('info')) $('info').close(); });
-$('more').addEventListener('toggle', () => state && versus());
-addEventListener('resize', () => state && versus());
+
+// Las dos páginas: inicio y rendimiento.
+function show(stats) {
+  $('home').hidden = stats; $('stats').hidden = !stats;
+  document.body.classList.toggle('stats', stats);
+  for (const [id, here] of [['tab-home', !stats], ['tab-stats', stats]]) here ? $(id).setAttribute('aria-current', 'page') : $(id).removeAttribute('aria-current');
+  scrollTo(0, 0);
+  if (stats) drawStats();
+}
+$('tab-home').addEventListener('click', () => show(false));
+$('tab-stats').addEventListener('click', () => show(true));
+show(false);
+const drawStats = () => state && !$('stats').hidden && renderStats({ state, info });
+addEventListener('resize', drawStats);
 
 const fail = (text) => { if (!state) $('message').textContent = text; };
 const timer = setTimeout(() => fail('Está tardando. Revisa tu internet.'), 10_000);
@@ -174,7 +161,7 @@ else {
     if (!snap.exists) { if (!snap.metadata.fromCache) { clearTimeout(timer); fail('Todavía no hay datos de tu cuenta.'); } return; }
     clearTimeout(timer);
     state = snap.data();
-    $('message').hidden = true; $('app').hidden = false;
+    $('message').hidden = true; $('app').hidden = false; $('tabs').hidden = false;
     render();
   }, lost);
   // Los botones se prenden hasta saber qué había guardado, para no borrarlo.

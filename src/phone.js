@@ -2,6 +2,7 @@
 // "memory" es lo que la app necesita recordar entre una revisión y otra, porque aquí no se queda prendida.
 import { Service, UserError } from './service.js';
 import { Store } from './store.js';
+import { charts } from './chart.js';
 import { AI, NAMES, STRONG } from './engine/config.js';
 
 const DAY = 864e5;
@@ -95,13 +96,17 @@ export async function review({ broker, choices = null, memory = null, ai = null,
 
   const s = await service.status();
   const next = !thinks && s.mode !== 'off' && !s.paused && !s.market.open && !s.proposals.length ? (await preview(broker, { ...options, avoid: service.avoid })).proposals : [];
+  const start = store.get(user, 'index')?.start;
+  // La gráfica es un adorno: si Alpaca no la da, la revisión sigue.
+  const spy = s.positions.find((p) => p.symbol === 'SPY');
+  const chart = start?.at ? await (async () => charts({ broker, start, price: spy ? spy.value / Number(spy.qty) : await broker.price('SPY'), equity: s.equity, now }))().catch(() => null) : null;
   const state = {
     brain, planSince: s.planSince, decisions: s.journal.slice(0, 30).map(({ at, symbol, action, from, to, reason, expect, wrongIf, status, since, market }) => ({ at, symbol, name: NAMES[symbol] ?? symbol, action, from, to, reason, expect, wrongIf, status, since, market })),
     checkedAt: now, nextReview: nextReview(s.market, now), notes,
     ai: store.get(user, 'ai'), avoid: Object.entries(service.avoid).map(([symbol, a]) => ({ symbol, ...a })),
     answersAt: store.get(user, 'answersAt', 0), resumeAt: store.get(user, 'resumeAt', 0),
     mode: s.mode, paused: s.paused, brakeAt: s.brakeAt, equity: s.equity, cash: s.cash, baseline: s.baseline, worstDrop: s.worstDrop, warning: s.warning,
-    series: s.series.slice(-500), sending: s.sending, events: s.events.slice(0, 15),
+    series: s.series.slice(-500), chart, drop: s.drop,  sending: s.sending, events: s.events.slice(0, 40),
     positions: s.positions.map(({ symbol, name, kind, value, gain }) => ({ symbol, name, kind, value, gain })),
     proposals: s.proposals.map(slim), preview: next.map(slim),
   };

@@ -55,9 +55,14 @@ test('cel: el S&P 500 se compara desde la primera compra y con el precio del mom
   // Un dividendo ajusta los cierres pasados: la compra queda más abajo, y hoy el precio real no cambia.
   for (let i = 0; i <= 400; i++) close[i] *= 0.99;
   assert.equal(sp(await go({ mode: 'auto' })).at(-1), Math.round(110 / 0.99 * 1000) / 1000);
-  // Sin precio del momento no inventa: avisa y no compara.
+  // Si ya se tiene SPY, su precio sale de la cuenta aunque falle la otra consulta.
   fake.state.noPrice = true;
-  const s = await go({ mode: 'auto' });
+  assert.ok((await go({ mode: 'auto' })).series.at(-1).sp500 > 110);
+});
+test('cel: sin precio del momento no inventa: avisa y no compara', async (t) => {
+  const { fake, go } = await setup(t);
+  fake.state.noPrice = true;
+  const s = await go({ mode: 'manual' });
   assert.ok(s.series.every((r) => r.sp500 === null) && /S&P 500/.test(s.warning));
 });
 test('cel: con permiso solo hace lo aceptado, una vez, y calla lo rechazado', async (t) => {
