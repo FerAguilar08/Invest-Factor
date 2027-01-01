@@ -1,18 +1,22 @@
 // npm run phone -- <carpeta>
 // npm run phone -- <carpeta> --brief  -> solo enseña lo que la IA debe leer antes de decidir
+// npm run phone -- <carpeta> --brief --study CSCO,XOM  -> además, las cuentas de esas empresas (--study all: todas)
 // Con --plan deciden las reglas fijas en vez de la IA (y --plan --news enseña sus noticias).
 // Lee choices.json, memory.json y ai.json de la carpeta (si existen), hace una revisión y escribe state.json y memory.json.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Alpaca } from '../src/broker/alpaca.js';
 import { brief } from '../src/brief.js';
+import { AI } from '../src/engine/config.js';
 import { headlines, review } from '../src/phone.js';
 
 const dir = process.argv[2];
 if (!dir) throw new Error('Falta la carpeta.');
 const read = (n) => { const f = join(dir, n); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; };
 if (process.argv.includes('--brief')) {
-  console.log(await brief({ broker: Alpaca.fromEnv(), memory: read('memory.json') }));
+  const i = process.argv.indexOf('--study'), list = i < 0 ? '' : process.argv[i + 1] ?? '';
+  const deep = list === 'all' ? AI.stocks : list.split(',').filter((s) => AI.stocks.includes(s));
+  console.log(await brief({ broker: Alpaca.fromEnv(), memory: read('memory.json'), deep }));
   process.exit();
 }
 if (process.argv.includes('--news')) {

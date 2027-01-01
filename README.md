@@ -45,7 +45,7 @@ El fondo sale de `scripts/make-earth.py` con la imagen nocturna de la Tierra de 
 
 En el cel manda una IA (Claude, en una tarea programada, cada hora con la bolsa abierta y una vez en la noche), no las reglas del plan principal.
 
-1. `npm run phone -- <carpeta> --brief` le enseña la cuenta, los precios de 50 empresas, las noticias nuevas, sus notas y cómo le fue con lo que ya decidió. Su manual es `docs/inversor.md`.
+1. `npm run phone -- <carpeta> --brief` le enseña la cuenta, los precios de 50 empresas, las noticias nuevas, la economía (FRED y Fed), los avisos oficiales (SEC), sus notas y cómo le fue con lo que ya decidió. Su manual es `docs/inversor.md`. Con `--study CSCO,XOM` agrega las cuentas de esas empresas. Para junta de resultados, analistas y calendario usa el conector de Bigdata.com.
 2. Escribe `ai.json`: `{ "summary": "...", "notes": "...", "decisions": [{ "symbol": "CVX", "weight": 0.08, "reason": "...", "expect": "...", "wrongIf": "..." }] }`. `weight` es la parte de toda la cuenta; `0` vende todo y `null` es aguantar y decir por qué. Lo que no menciona se queda igual.
 3. `npm run phone -- <carpeta>` lo convierte en órdenes dentro de los límites de `src/engine/judge.js`: solo empresas de la lista, máximo 20% en cada una, sin deuda, y sin compras con el freno de 25% puesto.
 
