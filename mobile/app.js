@@ -106,6 +106,7 @@ function decisions() {
 function explain(d) {
   const text = [d.reason];
   if (d.expect) text.push(`Espera: ${d.expect}`);
+  if (d.chance > 0.5) text.push(`Está ${Math.round(d.chance * 100)}% segura de que ${d.action === 'sell' ? 'le perderá' : 'le ganará'} al S&P 500 en ${d.days} días.`);
   if (d.wrongIf) text.push(`Cambiaría de opinión si: ${d.wrongIf}`);
   if (d.critic) text.push(`${d.status === 'blocked' ? 'El crítico la frenó' : 'El crítico la dejó pasar'}: ${d.critic}`);
   if (d.since && d.market && d.status === 'done') text.push(`Desde entonces ${change(d.since)}. El S&P 500 ${change(d.market)}.`);

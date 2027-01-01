@@ -23,7 +23,7 @@ async function setup(t) {
   const weight = (s) => ((fake.state.qty[s] ?? 0) * prices[s][fake.state.day]) / fake.equity();
   return { fake, prices, broker, now, mem, go, weight };
 }
-const d = (symbol, weight, more) => ({ symbol, weight, reason: 'porque sí', expect: 'que suba', wrongIf: 'baja la venta', ...more });
+const d = (symbol, weight, more) => ({ symbol, weight, reason: 'porque sí', expect: 'que suba', wrongIf: 'baja la venta', chance: 0.6, days: 90, ...more });
 const near = (a, b, e = 0.003) => assert.ok(Math.abs(a - b) < e, `${a} no es ${b}`);
 
 test('límites: 20% por empresa, sin desconocidas, sin razón no pasa, y nada raro', () => {

@@ -3,6 +3,7 @@
 import { AI, symbolsOf } from './engine/config.js';
 import { growth, markOf } from './marks.js';
 import { economy, filings, study } from './research.js';
+import { score } from './score.js';
 import { shadowValue } from './shadow.js';
 
 const DAY = 864e5, pct = (x) => (Number.isFinite(x) ? `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%` : '—');
@@ -45,6 +46,11 @@ export async function brief({ broker, memory = null, now = Date.now(), deep = []
   if (!news.length) out.push('Nada nuevo.');
 
   if (saved.notes) out.push('', '# Mis notas de la revisión anterior', saved.notes);
+  const g = score(saved.bets ?? []);
+  out.push('', '# Mi calificación (ideas vencidas, contra el S&P 500)', g.n
+    ? `Acerté ${g.hits} de ${g.n} (${Math.round(g.hits / g.n * 100)}%); creía ${Math.round(g.believed * 100)}%. Ventaja promedio ${pct(g.edge)}. ${{ early: `Faltan ${g.enough - g.n} para saber algo.`, good: 'Parece habilidad.', bad: 'Estoy perdiendo contra el mercado: operar menos y revisar el método.', luck: 'No se distingue de la suerte.' }[g.verdict]}`
+    : 'Ninguna ha vencido.', `Abiertas: ${g.open}${g.next ? `, la próxima vence ${g.next}` : ''}. El crítico frenó bien ${g.critic.right} de ${g.critic.n}.`);
+  for (const b of g.last) out.push(`- ${b.due} ${b.up ? 'a favor de' : 'en contra de'} ${b.symbol}: ${b.hit ? 'acerté' : 'fallé'} (${pct(b.edge)})`);
   const journal = (saved.journal ?? []).slice(-25).reverse();
   if (journal.length) out.push('', '# Lo que decidí y cómo va (cambio desde entonces | S&P 500). [blocked] es lo que frenó el crítico: sirve para saber si frena bien');
   for (const j of journal) out.push(`- ${new Date(j.at).toISOString().slice(0, 10)} ${j.action} ${j.symbol} ${(j.from * 100).toFixed(0)}%→${(j.to * 100).toFixed(0)}% [${j.status}] ${pct(growth(bars[j.symbol], j.mark, marks[j.symbol]) - 1)} | ${pct(growth(bars.SPY, j.spy, marks.SPY) - 1)}. ${j.reason} | Espero: ${j.expect || '—'} | Me equivoco si: ${j.wrongIf || '—'}${j.critic ? ` | Crítico: ${j.critic}` : ''}`);

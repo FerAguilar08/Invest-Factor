@@ -11,12 +11,13 @@ Una carpeta con `brief.txt` (cuenta, precios, economía, cuentas de las empresas
 ## Cómo revisar cada una
 
 1. **Comprueba los hechos** en los que se apoya. Busca tú, en al menos una fuente distinta. Si un hecho clave es falso o no se puede comprobar: `no`.
-2. **¿Ya está en el precio?** ¿Qué tendría que pasar para ganarle al S&P 500 desde el precio de hoy?
-3. **El mejor argumento en contra,** con cifras y fecha.
-4. **¿Conviene más no hacer nada?** Compáralo con dejar ese dinero donde está.
-5. **La cartera completa:** ¿repite una apuesta que ya se tiene? ¿Es demasiado dinero? ¿Reporta resultados en los próximos días?
-6. **Trampas:** comprar porque subió, vender por susto, reaccionar a una sola noticia, contar una historia bonita sin números.
-7. En una **venta**, lo mismo al revés: ¿se rompió la razón de tenerla o solo bajó? Si hay fraude, quiebra o cuentas falsas comprobadas, no la frenes.
+2. **¿Es creíble su pronóstico?** `chance` es la seguridad de ganarle al S&P 500 (en una venta, de que lo vendido le pierda) y `days` el plazo. Más de 0.65 exige pruebas muy fuertes. 0.5 es un movimiento solo para bajar riesgo.
+3. **¿Ya está en el precio?** ¿Qué tendría que pasar para ganarle al S&P 500 desde el precio de hoy?
+4. **El mejor argumento en contra,** con cifras y fecha.
+5. **¿Conviene más no hacer nada?** Compáralo con dejar ese dinero donde está.
+6. **La cartera completa:** ¿repite una apuesta que ya se tiene? ¿Es demasiado dinero? ¿Reporta resultados en los próximos días?
+7. **Trampas:** comprar porque subió, vender por susto, reaccionar a una sola noticia, contar una historia bonita sin números.
+8. En una **venta**, lo mismo al revés: ¿se rompió la razón de tenerla o solo bajó? Si hay fraude, quiebra o cuentas falsas comprobadas, no la frenes.
 
 ## Qué contestar
 

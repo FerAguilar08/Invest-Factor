@@ -5,6 +5,7 @@ import { maxDrawdown } from './engine/indicators.js';
 import { STRONG, NAMES, symbolsOf, maxWeight } from './engine/config.js';
 import { aiCard, buildCard } from './cards.js';
 import { growth, markOf } from './marks.js';
+import { score, stepBets } from './score.js';
 import { startShadow, stepShadow } from './shadow.js';
 
 const DAY = 864e5, MAX_AVOID = 2, JOURNAL = 80;
@@ -235,7 +236,7 @@ export class Service {
       const quiet = mode === 'manual' ? store.proposals(user, ['rejected']).filter((p) => this.now() - p.updated_at < 7 * DAY) : [];
       const entry = (d, more) => journal.push({
         at: this.now(), symbol: d.symbol, action: 'hold', from: (mine[d.symbol] ?? 0) / equity, to: (mine[d.symbol] ?? 0) / equity,
-        reason: d.reason, expect: d.expect, wrongIf: d.wrongIf, mark: marks[d.symbol], spy: marks.SPY, status: 'done', ...(d.critic && { critic: d.critic }), ...more,
+        reason: d.reason, expect: d.expect, wrongIf: d.wrongIf, mark: marks[d.symbol], spy: marks.SPY, status: 'done', ...(d.chance && { chance: d.chance, days: d.days }), ...(d.critic && { critic: d.critic }), ...more,
       });
       for (const o of orders) {
         if (quiet.some((r) => r.symbol === o.symbol && r.side === o.side)) continue;
@@ -275,10 +276,12 @@ export class Service {
     return next;
   }
   /** Las decisiones de la IA, con cómo terminó cada orden y cuánto se movió desde entonces contra el S&P 500. */
-  async #journal(history) {
+  async #journal(history, today) {
     const { store, user } = this, journal = store.get(user, 'journal', []);
     if (!journal.length) return [];
     for (const j of journal) if (j.status === 'pending' || j.status === 'sending') j.status = store.proposal(user, j.id)?.status ?? j.status;
+    // Antes de pedir precios: así la calificación no depende de que esa consulta salga bien.
+    store.set(user, 'bets', stepBets(store.get(user, 'bets', []), { journal, history, today }));
     const marks = await this.#marks(history, [...new Set([...journal.map((j) => j.symbol), 'SPY'])]);
     for (const j of journal) {
       j.since = growth(history[j.symbol], j.mark, marks[j.symbol]);
@@ -361,7 +364,7 @@ export class Service {
       if (this.config.plan === 'ai') {
         try {
           const history = await this.#history(clock.date);
-          journal = await this.#journal(history);
+          journal = await this.#journal(history, clock.date);
           plan = await this.#followPlan(history, clock, account, positions);
         } catch (e) { warning ??= `No se pudo comparar con el plan de reglas: ${e.message}`; }
       }
@@ -380,7 +383,7 @@ export class Service {
         positions: positions.map((p) => ({ ...p, name: NAMES[p.symbol] ?? p.symbol, kind: p.symbol === this.config.safe ? 'safe' : p.symbol in this.config.core ? 'etf' : 'stock' })).sort((a, b) => b.value - a.value),
         proposals: store.proposals(user, ['pending']),
         sending: store.proposals(user, ['sending']).length,
-        events: store.events(user), journal, planSince: plan?.start ?? null,
+        events: store.events(user), journal, score: score(store.get(user, 'bets', [])), planSince: plan?.start ?? null,
       };
     });
   }

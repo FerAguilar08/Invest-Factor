@@ -55,6 +55,7 @@ export function renderStats({ state, info }) {
   $('verdict').textContent = state.warning || !last ? 'Ahorita no se pudo comparar con el S&P 500.'
     : `Desde que empezaste vas ${against(last.app - last.sp500, 'el S&P 500')}${last.plan != null ? ` y ${against(last.app - last.plan, 'el plan de antes')}`.replace(' y igual', ' e igual') : ''}.${state.series.length < 250 ? ' Todavía es muy pronto.' : ''}`;
 
+  grade(state.score);
   tiles(state);
   parts(state, info);
 
@@ -113,18 +114,30 @@ function draw(rows, keys, read) {
   c.textContent = label(rows[0]); d.textContent = label(rows[end]);
 }
 
+function grade(g) {
+  $('grade').hidden = !g;
+  if (!g) return;
+  const tens = (x) => `${Math.round(x * 100)}%`, left = g.enough - g.n;
+  $('g-main').textContent = g.n ? `Acertó ${g.hits} de ${g.n}` : 'Aún sin calificación';
+  $('g-bar').firstElementChild.style.width = `${Math.min(100, (g.n / g.enough) * 100)}%`;
+  $('g-text').textContent = { good: 'Le está ganando al S&P 500 y no parece suerte.', bad: 'Le está yendo peor que al S&P 500.', luck: 'Por ahora no se distingue de la suerte.' }[g.verdict]
+    ?? `${left === 1 ? 'Falta 1 idea calificada' : `Faltan ${left} ideas calificadas`} para saber si es buena o tuvo suerte.${g.next ? ` La próxima se califica el ${day(noon(g.next), { day: 'numeric', month: 'long' })}.` : ''}`;
+  const rows = [];
+  if (g.n) rows.push(['Creía que acertaría', tens(g.believed)], ['Acertó', tens(g.hits / g.n)], ['Ventaja contra el S&P 500', pct(g.edge)]);
+  if (g.critic.n) rows.push(['El crítico frenó bien', `${g.critic.right} de ${g.critic.n}`]);
+  for (const b of g.last) rows.push([`${b.hit ? 'Acertó' : 'Falló'}: ${b.up ? 'confiar en' : 'vender'} ${b.name}`, pct(b.edge)]);
+  $('g-rows').replaceChildren(...rows.map(([a, b]) => el('p', {}, el('span', { textContent: a }), el('b', { textContent: b }))));
+}
+
 function tiles(state) {
   // Un día sin cambio es un día sin bolsa.
   const days = state.series.slice(1).map((r, i) => ({ date: r.date, gain: r.app - state.series[i].app })).filter((d) => Math.abs(d.gain) > .005);
   const best = days.reduce((a, d) => (!a || d.gain > a.gain ? d : a), null), worst = days.reduce((a, d) => (!a || d.gain < a.gain ? d : a), null), up = days.filter((d) => d.gain > 0).length;
-  const judged = (state.decisions ?? []).filter((d) => d.status === 'done' && d.since && d.market && state.checkedAt - d.at > 5 * 864e5);
-  // Vender acierta si lo vendido quedó abajo del S&P 500; comprar o aguantar, si quedó arriba.
-  const right = judged.filter((d) => (d.action === 'sell') === (d.since < d.market)).length;
   const list = [
     ['Mejor día', days.length > 1 ? money(best.gain) : '—', days.length > 1 ? day(noon(best.date)) : 'Desde el segundo día'],
     ['Peor día', days.length > 1 ? money(worst.gain) : '—', days.length > 1 ? day(noon(worst.date)) : 'Desde el segundo día'],
     ['Días ganados', days.length ? `${up} de ${days.length}` : '—', days.length ? 'Con la bolsa abierta' : 'Aún no empieza'],
-    ['Aciertos de la IA', judged.length ? `${right} de ${judged.length}` : '—', judged.length ? 'Contra el S&P 500' : 'Se mide a los 5 días'],
+    ['Peor caída', pct(Math.min(0, state.worstDrop ?? 0)), 'Desde su punto más alto'],
   ];
   $('tiles').replaceChildren(...list.map(([name, value, note]) => el('div', { className: 'glass' }, el('h3', { textContent: name }), el('p', { textContent: value }), el('small', { textContent: note }))));
 }

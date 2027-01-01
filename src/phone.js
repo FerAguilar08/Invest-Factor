@@ -101,7 +101,8 @@ export async function review({ broker, choices = null, memory = null, ai = null,
   const spy = s.positions.find((p) => p.symbol === 'SPY');
   const chart = start?.at ? await (async () => charts({ broker, start, price: spy ? spy.value / Number(spy.qty) : await broker.price('SPY'), equity: s.equity, now }))().catch(() => null) : null;
   const state = {
-    brain, planSince: s.planSince, decisions: s.journal.slice(0, 30).map(({ at, symbol, action, from, to, reason, expect, wrongIf, critic, status, since, market }) => ({ at, symbol, name: NAMES[symbol] ?? symbol, action, from, to, reason, expect, wrongIf, critic, status, since, market })),
+    score: { ...s.score, last: s.score.last.map((b) => ({ ...b, name: NAMES[b.symbol] ?? b.symbol })) },
+    brain, planSince: s.planSince, decisions: s.journal.slice(0, 30).map(({ at, symbol, action, from, to, reason, expect, wrongIf, chance, days, critic, status, since, market }) => ({ at, symbol, name: NAMES[symbol] ?? symbol, action, from, to, reason, expect, wrongIf, chance, days, critic, status, since, market })),
     checkedAt: now, nextReview: nextReview(s.market, now), notes,
     ai: store.get(user, 'ai'), avoid: Object.entries(service.avoid).map(([symbol, a]) => ({ symbol, ...a })),
     answersAt: store.get(user, 'answersAt', 0), resumeAt: store.get(user, 'resumeAt', 0),

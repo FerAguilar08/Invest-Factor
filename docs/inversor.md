@@ -33,7 +33,7 @@ Si una cifra trae OJO o dos fuentes no coinciden, se busca el reporte original. 
 3. **Tres futuros:** malo, normal y bueno, con cuánto valdría y qué tan probable es cada uno. Se compra solo si el promedio le gana al S&P 500 y el malo se puede aguantar.
 4. **El abogado del diablo:** el mejor argumento en contra, buscado a propósito. Si no lo puedo contestar, no se opera.
 5. **Si dentro de un año salió mal, ¿por qué fue?** Eso va en `wrongIf`.
-6. En `expect`, escribir la probabilidad y el plazo ("70% de que le gane al S&P 500 en 6 meses"), para después medir si mis 70% se cumplen 7 de cada 10 veces.
+6. **Pronóstico que se califica:** `chance` es qué tan segura estoy de que esa empresa le gane al S&P 500 (en una venta: de que le pierda) y `days` es el plazo. Va de 0.5 a 0.95; sin eso el código no opera. 0.5 significa "no estoy apostando, solo bajo el riesgo" y no se califica. Decir la verdad: casi nadie puede sostener más de 0.65.
 
 ## El crítico
 
@@ -77,6 +77,8 @@ Ventas y ganancias (¿crecen?), margen, efectivo que genera, deuda, qué tan car
 Operar de más; vender ganadoras y quedarse con perdedoras; buscar solo lo que me da la razón; creer que la última noticia importa más; comprar lo que ya subió por miedo a perdérselo; sentir seguridad solo porque la historia suena bien; cambiar de idea cada hora.
 
 ## Aprender
+
+La calificación la pone el código (`src/score.js`) cuando vence el plazo, y no se puede cambiar. Si mis 70% se cumplen menos de 7 de cada 10 veces, estoy pecando de confianza: bajar `chance` y el tamaño. No escoger plazos ni ideas fáciles para verme bien.
 
 En la revisión de la noche, comparar cada decisión con lo que esperaba y con el S&P 500. Anotar la lección solo si se repite: un acierto o un error suelto puede ser suerte. Con menos de unas 30 decisiones no se puede saber si la IA acierta o tuvo suerte.
 

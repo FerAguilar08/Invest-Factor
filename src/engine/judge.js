@@ -4,18 +4,22 @@ import { maxWeight, symbolsOf } from './config.js';
 
 const text = (x, max) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
+/** Qué tan segura está de ganarle al S&P 500 (al vender: de que lo vendido le pierda) y en cuántos días. */
+const forecast = (d) => (typeof d.chance === 'number' && d.chance >= 0.5 && d.chance <= 0.95 && Number.isInteger(d.days) && d.days >= 5 && d.days <= 365 ? { chance: d.chance, days: d.days } : null);
+
 /** Solo pasa lo que tiene sentido y trae su razón. `weight` es la parte de toda la cuenta (0 a 1); sin él, se aguanta. */
 export function readDecisions(raw, config) {
   const good = [], bad = [], seen = new Set(), known = new Set(symbolsOf(config));
   for (const d of Array.isArray(raw) ? raw : []) {
     const symbol = text(d?.symbol, 10), reason = text(d?.reason, 400), weight = d?.weight ?? null;
     const no = !known.has(symbol) ? 'no está en la lista' : seen.has(symbol) ? 'viene dos veces' : !reason ? 'no trae razón'
-      : weight !== null && !(typeof weight === 'number' && weight >= 0 && weight <= 1) ? 'la cantidad no es válida' : null;
+      : weight !== null && !(typeof weight === 'number' && weight >= 0 && weight <= 1) ? 'la cantidad no es válida'
+      : weight !== null && symbol !== 'SPY' && !forecast(d) ? 'no trae pronóstico (chance de 0.5 a 0.95 y days de 5 a 365)' : null;
     if (no) { bad.push(`${symbol || '?'}: ${no}.`); continue; }
     seen.add(symbol);
     const max = maxWeight(config, symbol);
     if (weight > max) bad.push(`${symbol}: pidió ${Math.round(weight * 100)}% y el máximo es ${max * 100}%.`);
-    good.push({ symbol, weight: weight === null ? null : Math.min(weight, max), reason, expect: text(d.expect, 300), wrongIf: text(d.wrongIf, 300), ...(text(d.newFact, 300) && { newFact: text(d.newFact, 300) }) });
+    good.push({ ...forecast(d), symbol, weight: weight === null ? null : Math.min(weight, max), reason, expect: text(d.expect, 300), wrongIf: text(d.wrongIf, 300), ...(text(d.newFact, 300) && { newFact: text(d.newFact, 300) }) });
   }
   return { good, bad };
 }
