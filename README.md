@@ -37,11 +37,19 @@ Sin dejar la app prendida: `npm run once -- --plan` muestra qué haría y `npm r
 
 ### En el cel
 
-`mobile/` es una página que se publica como artefacto privado de Claude con base de datos. Guarda lo que la persona elige en `app/choices` y muestra `app/state`. Una tarea programada baja `app/choices` y `app/memory` a una carpeta, corre `npm run phone -- <carpeta>` y sube `state.json` y `memory.json`. Los cambios hechos en el cel se aplican en la siguiente revisión, no al momento.
+`mobile/` es una página que se publica como artefacto privado de Claude con base de datos. Guarda lo que la persona elige en `app/choices` y muestra `app/state`. Una tarea programada baja `app/choices` y `app/memory` a una carpeta, corre la revisión y sube `state.json` y `memory.json`. Los cambios hechos en el cel se aplican en la siguiente revisión, no al momento.
 
 El fondo sale de `scripts/make-earth.py` con la imagen nocturna de la Tierra de la NASA (dominio público) y las nubes del paquete `three-globe` (MIT). `mobile/globe.js` lo hace girar; si el teléfono no puede, se queda la foto fija.
 
-**La IA** (Claude, en la tarea programada) corre `npm run phone -- <carpeta> --news`, lee las noticias y escribe `ai.json`: `{ "summary": "...", "avoid": [{ "symbol": "CVX", "reason": "..." }], "clear": [] }`. Solo puede apartar hasta 2 empresas por 30 días ante algo grave (fraude, quiebra, salida de la bolsa); entra la siguiente más fuerte. No escoge empresas, no decide cantidades y no toca el S&P 500. Su efecto no se puede probar con el pasado, porque la IA ya sabe qué pasó.
+### La IA que decide
+
+En el cel manda una IA (Claude, en una tarea programada, cada hora con la bolsa abierta y una vez en la noche), no las reglas del plan principal.
+
+1. `npm run phone -- <carpeta> --brief` le enseña la cuenta, los precios de 50 empresas, las noticias nuevas, sus notas y cómo le fue con lo que ya decidió. Su manual es `docs/inversor.md`.
+2. Escribe `ai.json`: `{ "summary": "...", "notes": "...", "decisions": [{ "symbol": "CVX", "weight": 0.08, "reason": "...", "expect": "...", "wrongIf": "..." }] }`. `weight` es la parte de toda la cuenta; `0` vende todo y `null` es aguantar y decir por qué. Lo que no menciona se queda igual.
+3. `npm run phone -- <carpeta>` lo convierte en órdenes dentro de los límites de `src/engine/judge.js`: solo empresas de la lista, máximo 20% en cada una, sin deuda, y sin compras con el freno de 25% puesto.
+
+`src/shadow.js` calcula cuánto llevaría el plan de reglas con la misma cuenta, para saber si la IA aporta algo. No se puede probar con años pasados, porque la IA ya sabe qué pasó. Con `--plan` vuelven a decidir las reglas.
 
 ### Prueba histórica
 

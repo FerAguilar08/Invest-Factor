@@ -123,6 +123,6 @@ test('IA: lo apartado se recuerda y no vuelve a comprarse', async (t) => {
 });
 test('la siguiente revisión es la que sigue del día, o la del próximo día hábil', () => {
   const nextOpen = '2027-01-04T09:30:00-05:00', at = (x) => new Date(nextReview({ open: true, nextOpen }, Date.parse(x))).toISOString();
-  assert.equal(at('2026-12-31T09:48:00-05:00'), '2026-12-31T17:47:00.000Z');
+  assert.equal(at('2026-12-31T09:48:00-05:00'), '2026-12-31T15:47:00.000Z');
   assert.equal(at('2026-12-31T15:48:00-05:00'), '2027-01-04T14:47:00.000Z');
 });

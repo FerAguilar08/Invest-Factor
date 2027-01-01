@@ -58,6 +58,7 @@ function render() {
   $('asks').hidden = !pending.length;
   $('cards').replaceChildren(...pending.map(card));
   holdings(on);
+  decisions();
   $('events').replaceChildren(...s.events.slice(0, 6).map((e) => el('li', {}, el('span', { textContent: e.text }), el('small', { textContent: new Date(e.at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) }))));
   $('checked').textContent = `Números de ${new Date(s.checkedAt).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}, ${clock(s.checkedAt)}.`;
   versus();
@@ -70,13 +71,13 @@ function card(p) {
 }
 
 // Un solo verde, de más fuerte a más claro. Lo que no está invertido va en gris.
-const SHADES = ['#1a9a5c', '#3fb27b', '#6bc79a', '#97dab8', '#c3ebd6', '#e9f8f0'], REST = '#ffffff40';
+const shade = (i, n) => `color-mix(in oklab, #e9f8f0 ${n > 1 ? Math.round((i / (n - 1)) * 100) : 0}%, #1a9a5c)`, REST = '#ffffff40';
 
 /** La barra y la lista: lo que ya tienes o, si todavía no compra nada, lo que va a comprar. */
 function holdings(on) {
   const own = state.positions.length > 0, plan = on ? state.preview.filter((p) => p.side === 'buy') : [];
-  const items = (own ? state.positions.map((p) => ({ ...p, amount: p.value })) : plan).toSorted((a, b) => (b.symbol === 'SPY') - (a.symbol === 'SPY') || (a.symbol < b.symbol ? -1 : 1))
-    .map((p, i) => ({ ...p, color: SHADES[i % SHADES.length] }));
+  const items = (own ? state.positions.map((p) => ({ ...p, amount: p.value })) : plan).toSorted((a, b) => (b.symbol === 'SPY') - (a.symbol === 'SPY') || b.amount - a.amount)
+    .map((p, i, all) => ({ ...p, color: shade(i, all.length) }));
   $('map-title').textContent = own || !items.length ? 'Tu dinero' : modeNow() === 'auto' ? 'Va a comprar' : 'Te va a proponer';
   const left = own || !items.length ? state.cash : state.equity - items.reduce((a, p) => a + p.amount, 0);
   const rest = { name: 'Sin invertir', amount: Math.max(0, left), color: REST };
@@ -95,6 +96,28 @@ function holdings(on) {
   }));
 }
 
+const part = (x) => `${Math.round(x * 100)}%`, change = (x) => `${x >= 1 ? 'subió' : 'bajó'} ${Math.abs((x - 1) * 100).toFixed(1)}%`;
+const DONE = { buy: 'Compró', sell: 'Vendió', hold: 'Aguanta' }, WANTS = { buy: 'Quiere comprar', sell: 'Quiere vender' };
+const ENDED = { failed: 'No se pudo', rejected: 'Dijiste que no', expired: 'Ya no aplica' };
+function decisions() {
+  const list = (state.decisions ?? []).slice(0, 5);
+  $('moves').hidden = !list.length;
+  $('decisions').replaceChildren(...list.map((d) => el('button', { onclick: () => explain(d) },
+    el('span', { textContent: `${(d.status === 'done' ? DONE : WANTS)[d.action]} ${d.name}` }),
+    el('b', { textContent: ENDED[d.status] ?? (d.action === 'hold' ? part(d.to) : `${part(d.from)} → ${part(d.to)}`) }),
+    el('small', { textContent: d.reason }))));
+}
+function explain(d) {
+  const text = [d.reason];
+  if (d.expect) text.push(`Espera: ${d.expect}`);
+  if (d.wrongIf) text.push(`Cambiaría de opinión si: ${d.wrongIf}`);
+  if (d.since && d.market && d.status === 'done') text.push(`Desde entonces ${change(d.since)}. El S&P 500 ${change(d.market)}.`);
+  $('info-name').textContent = new Date(d.at).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('info-amount').textContent = `${(d.status === 'done' ? DONE : WANTS)[d.action]} ${d.name}`;
+  $('info-text').replaceChildren(...text.map((t) => el('p', { textContent: t })));
+  $('info').showModal();
+}
+
 function info(p) {
   $('info-name').textContent = p.name;
   $('info-amount').textContent = usd(p.amount, true);
@@ -103,7 +126,11 @@ function info(p) {
   if (p.symbol === 'SPY') text.push('Son las 500 empresas más grandes de Estados Unidos juntas.');
   else if (p.why) text.push(p.why[0]);
   if (p.loss) text.push(p.loss);
-  if (p.symbol && p.symbol !== 'SPY') text.push('Es una sola empresa: puede caer de un día para otro.');
+  const last = !p.why && state.decisions?.find((d) => d.symbol === p.symbol && d.status === 'done');
+  if (last) text.push(`La IA dice: ${last.reason}`, ...(last.wrongIf ? [`Cambiaría de opinión si: ${last.wrongIf}`] : []));
+  if (p.why && p.risks?.[0]) text.push(p.risks[0]);
+  if (p.symbol === 'SGOV') text.push('Es deuda de Estados Unidos a muy corto plazo: la parte tranquila.');
+  else if (p.symbol && p.symbol !== 'SPY') text.push('Es una sola empresa: puede caer de un día para otro.');
   if (!p.symbol) text.push('Está guardado, sin subir ni bajar.');
   $('info-text').replaceChildren(...text.map((t) => el('p', { textContent: t })));
   $('info').showModal();
@@ -112,18 +139,20 @@ function info(p) {
 function versus() {
   const rows = state.series.filter((r) => r.sp500 != null), box = $('chart');
   if (rows.length < 2) { $('verdict').textContent = state.warning ? 'Ahorita no se pudo comparar con el S&P 500.' : 'Mañana empieza tu gráfica.'; box.replaceChildren(); return; }
-  const last = rows.at(-1), gap = last.app - last.sp500;
-  $('verdict').textContent = `Vas ${usd(Math.abs(gap))} ${gap >= 0 ? 'arriba' : 'abajo'} del S&P 500.${rows.length < 250 ? ' Todavía es muy pronto.' : ''}`;
+  const last = rows.at(-1), gap = last.app - last.sp500, keys = ['sp500', ...(rows.every((r) => r.plan != null) ? ['plan'] : []), 'app'];
+  const against = (x, name) => (Math.abs(x) < 1 ? `igual que ${name}` : `${usd(Math.abs(x))} ${x > 0 ? 'arriba' : 'abajo'} de${name.startsWith('el ') ? name.slice(1) : ` ${name}`}`);
+  $('verdict').textContent = `Vas ${against(gap, 'el S&P 500')}${keys.includes('plan') ? ` y la IA va ${against(last.app - last.plan, 'el plan de antes')}` : ''}.${rows.length < 250 ? ' Todavía es muy pronto.' : ''}`;
   const NS = 'http://www.w3.org/2000/svg', W = box.clientWidth || 340, H = 168, R = 62;
   const mk = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text) n.textContent = text; return n; };
-  const all = rows.flatMap((r) => [r.app, r.sp500]), lo = Math.min(...all), hi = Math.max(...all);
+  const all = rows.flatMap((r) => keys.map((k) => r[k])), lo = Math.min(...all), hi = Math.max(...all);
   const x = (i) => 3 + (i / (rows.length - 1)) * (W - R - 6), y = (v) => 14 + (1 - (v - lo) / (hi - lo || 1)) * (H - 28);
-  const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Tu dinero comparado con el S&P 500' });
-  for (const k of ['sp500', 'app']) svg.append(mk('path', { class: `l-${k}`, d: rows.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(r[k]).toFixed(1)}`).join('') }));
-  // Los dos nombres nunca se enciman.
-  let a = y(last.app) + 5, b = y(last.sp500) + 5;
-  if (Math.abs(a - b) < 20) { const m = Math.min(H - 14, Math.max(24, (a + b) / 2)), up = a <= b ? -10 : 10; a = m + up; b = m - up; }
-  svg.append(mk('text', { x: W - R + 8, y: a }, 'Tú'), mk('text', { x: W - R + 8, y: b }, 'S&P'));
+  const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Tu dinero comparado con el S&P 500 y con el plan de antes' });
+  for (const k of keys) svg.append(mk('path', { class: `l-${k}`, d: rows.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(r[k]).toFixed(1)}`).join('') }));
+  // Los nombres nunca se enciman: se separan al menos 20 px, sin salirse de la gráfica.
+  const names = keys.map((k) => ({ text: { app: 'Tú', sp500: 'S&P', plan: 'Antes' }[k], at: y(last[k]) + 5 })).sort((a, b) => a.at - b.at);
+  names.forEach((n, i) => { n.at = Math.max(n.at, 14, i ? names[i - 1].at + 20 : 0); });
+  names.toReversed().forEach((n, i, all) => { n.at = Math.min(n.at, H - 6, i ? all[i - 1].at - 20 : H); });
+  svg.append(...names.map((n) => mk('text', { x: W - R + 8, y: n.at }, n.text)));
   box.replaceChildren(svg);
 }
 

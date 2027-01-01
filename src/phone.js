@@ -2,6 +2,7 @@
 // "memory" es lo que la app necesita recordar entre una revisión y otra, porque aquí no se queda prendida.
 import { Service, UserError } from './service.js';
 import { Store } from './store.js';
+import { AI, NAMES, STRONG } from './engine/config.js';
 
 const DAY = 864e5;
 const slim = (p) => ({ symbol: p.symbol, side: p.side, amount: p.amount, name: p.card.name, why: p.card.why, risks: p.card.risks, loss: p.card.loss ?? null });
@@ -18,11 +19,11 @@ export async function preview(broker, { avoid = {}, ...options } = {}) {
   return service.status();
 }
 
-/** Las revisiones son a las 9:47, 12:47 y 15:47 de Nueva York. */
+/** Las revisiones son cada hora, de 9:47 a 15:47 de Nueva York. */
 export function nextReview(market, now) {
   if (market.open) {
     const [h, m] = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now).split(':').map(Number);
-    const next = [587, 767, 947].find((x) => x > h * 60 + m + 5);
+    const next = [587, 647, 707, 767, 827, 887, 947].find((x) => x > h * 60 + m + 5);
     if (next) return now + (next - h * 60 - m) * 60_000;
   }
   return new Date(market.nextOpen).getTime() + 17 * 60_000;
@@ -37,14 +38,17 @@ export async function headlines(broker, options = {}) {
   return out;
 }
 
-export async function review({ broker, choices = null, memory = null, ai = null, ...options }) {
-  const store = new Store(), service = new Service({ ...options, broker, store }), user = service.user;
+/** `brain`: quién decide. "plan" son las reglas fijas; "ai" es la IA, con los límites de judge.js. */
+export async function review({ broker, choices = null, memory = null, ai = null, brain = 'plan', ...options }) {
+  const thinks = brain === 'ai';
+  const store = new Store(), service = new Service({ config: thinks ? AI : STRONG, ...options, broker, store }), user = service.user;
   if (memory) store.restore(user, memory);
   const now = service.now(), notes = [];
   const attempt = async (fn) => { try { return await fn(); } catch (e) { if (!(e instanceof UserError)) throw e; notes.push(e.message); return null; } };
 
   if (ai) {
-    service.applyAi(ai);
+    if (!thinks) service.applyAi(ai);
+    if (typeof ai.notes === 'string') store.set(user, 'notes', ai.notes.slice(0, 6000));
     store.set(user, 'ai', { at: now, summary: String(ai.summary ?? '').slice(0, 120) });
   }
 
@@ -58,7 +62,19 @@ export async function review({ broker, choices = null, memory = null, ai = null,
   const since = store.get(user, 'answersAt', 0);
   const answers = Object.entries(choices?.answers ?? {}).filter(([, a]) => a?.at > since);
   const seen = Math.max(since, ...answers.map(([, a]) => a.at));
-  if (mode === 'manual' && answers.length) {
+  if (thinks) {
+    // Con la bolsa cerrada las respuestas esperan; no se pierden.
+    if (mode === 'manual' && answers.length && (await broker.clock()).open) {
+      for (const [key, a] of answers.sort(([x], [y]) => (x < y ? 1 : -1))) { // "sell" antes que "buy"
+        const p = store.proposals(user, ['pending']).find((x) => `${x.side}:${x.symbol}` === key);
+        if (!p) { if (a.yes) notes.push(`${key.split(':')[1]}: la IA ya cambió de idea, así que no se hizo.`); } else if (!a.yes) service.reject(p.id);
+        else if (!(p.amount <= a.amount * 1.1)) notes.push(`${p.card.name}: cambió desde que dijiste que sí, así que no se hizo.`);
+        else await attempt(() => service.approve(p.id));
+      }
+      store.set(user, 'answersAt', seen);
+    } else if (mode !== 'manual') store.set(user, 'answersAt', seen);
+    if (mode !== 'off' && ai?.decisions?.length) notes.push(...((await attempt(() => service.runAi(ai.decisions)))?.notes ?? []));
+  } else if (mode === 'manual' && answers.length) {
     const find = (key) => store.proposals(user, ['pending']).find((p) => `${p.side}:${p.symbol}` === key);
     for (const [key, a] of answers) { const p = !a.yes && find(key); if (p) service.reject(p.id); }
     // Los precios ya cambiaron: se calcula otra vez y solo se hace lo que la persona aceptó, sin pasar de lo que vio.
@@ -78,8 +94,9 @@ export async function review({ broker, choices = null, memory = null, ai = null,
   }
 
   const s = await service.status();
-  const next = s.mode !== 'off' && !s.paused && !s.market.open && !s.proposals.length ? (await preview(broker, { ...options, avoid: service.avoid })).proposals : [];
+  const next = !thinks && s.mode !== 'off' && !s.paused && !s.market.open && !s.proposals.length ? (await preview(broker, { ...options, avoid: service.avoid })).proposals : [];
   const state = {
+    brain, planSince: s.planSince, decisions: s.journal.slice(0, 30).map(({ at, symbol, action, from, to, reason, expect, wrongIf, status, since, market }) => ({ at, symbol, name: NAMES[symbol] ?? symbol, action, from, to, reason, expect, wrongIf, status, since, market })),
     checkedAt: now, nextReview: nextReview(s.market, now), notes,
     ai: store.get(user, 'ai'), avoid: Object.entries(service.avoid).map(([symbol, a]) => ({ symbol, ...a })),
     answersAt: store.get(user, 'answersAt', 0), resumeAt: store.get(user, 'resumeAt', 0),

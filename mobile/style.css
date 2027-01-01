@@ -56,6 +56,10 @@ article h3 button { background: none; padding: 0; text-align: left; width: 100%;
 #list { margin-bottom: -16px; } #list button:last-child { border: 0; }
 #list i { width: 8px; height: 8px; border-radius: 50%; } #list b { font-weight: 500; font-variant-numeric: tabular-nums; }
 
+#decisions button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 0 16px; text-align: left; background: none; border-radius: 0; border-bottom: 1px solid var(--line); padding: 16px 0; font-weight: 400; }
+#decisions { margin-bottom: -16px; } #decisions button:last-child { border: 0; }
+#decisions small { grid-column: 1 / -1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } #decisions b { font-weight: 500; font-variant-numeric: tabular-nums; }
+
 #more { padding: 8px 24px; } #more[open] { padding-bottom: 24px; }
 summary { cursor: pointer; font-weight: 500; padding: 12px 0; list-style: none; display: flex; justify-content: space-between; } summary::-webkit-details-marker { display: none; }
 summary::after { content: "+"; color: var(--soft); } [open] summary::after { content: "–"; }
@@ -63,7 +67,7 @@ summary::after { content: "+"; color: var(--soft); } [open] summary::after { con
 #events li { display: grid; grid-template-columns: 1fr auto; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 small, #checked, #warn { color: var(--soft); font-size: var(--small); } #warn { text-align: center; margin-top: 24px; text-shadow: 0 0 8px #000, 0 0 8px #000; } a { color: var(--mint); }
 #chart svg { display: block; width: 100%; height: 168px; } path { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-.l-app { stroke: var(--mint); filter: drop-shadow(0 0 8px #2fae72b3); } .l-sp500 { stroke: #8b9690; } text { font-size: var(--small); font-weight: 500; fill: var(--ink); }
+.l-app { stroke: var(--mint); filter: drop-shadow(0 0 8px #2fae72b3); } .l-sp500 { stroke: #8b9690; } .l-plan { stroke: #d5ddd9; stroke-dasharray: 2 6; } text { font-size: var(--small); font-weight: 500; fill: var(--ink); }
 
 dialog { color: var(--ink); border: 0; width: min(calc(100vw - 32px), 400px); } dialog.glass { position: fixed; margin: auto; background: linear-gradient(160deg, #24352fe0, #0c1412eb 60%); } dialog::backdrop { background: #00000080; }
 dialog h2 { color: var(--soft); } dialog button { width: 100%; margin-top: 24px; }

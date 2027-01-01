@@ -91,10 +91,14 @@ export class Alpaca {
     const end = new Date(Date.now() - 16 * 60_000).toISOString();
     return this.#allBars(symbols, { timeframe: '1Day', start, end, adjustment: 'all', feed }, (b) => ({ date: b.t.slice(0, 10), close: b.c }));
   }
-  /** Último precio, casi al momento (bolsa IEX, gratis). */
+  /** Últimos precios, casi al momento (bolsa IEX, gratis): { SYM: precio } */
+  async prices(symbols) {
+    const { trades = {} } = await this.data(`/v2/stocks/trades/latest?${new URLSearchParams({ symbols: symbols.join(','), feed: 'iex' })}`);
+    return Object.fromEntries(symbols.map((s) => [s, trades[s]?.p]).filter(([, p]) => p > 0));
+  }
   async price(symbol) {
-    const p = (await this.data(`/v2/stocks/${encodeURIComponent(symbol)}/trades/latest?feed=iex`)).trade?.p;
-    if (!(p > 0)) throw new BrokerError(`No hay precio de ${symbol}.`);
+    const p = (await this.prices([symbol]))[symbol];
+    if (!p) throw new BrokerError(`No hay precio de ${symbol}.`);
     return p;
   }
   /** Bloques de 5 minutos casi al momento, solo de la bolsa IEX (gratis): { SYM: [{t, close}] } */
@@ -125,5 +129,18 @@ export class Alpaca {
   async news(symbol) {
     const { news = [] } = await this.data(`/v1beta1/news?symbols=${encodeURIComponent(symbol)}&limit=3&sort=desc`);
     return news.map((n) => ({ title: n.headline, source: n.source, date: n.created_at?.slice(0, 10), url: /^https:\/\//.test(n.url) ? n.url : null }));
+  }
+  /** Noticias de varias empresas desde una fecha, de la más nueva a la más vieja. */
+  async newsSince(symbols, start, max = 100) {
+    const out = [];
+    let token = null;
+    do {
+      const q = new URLSearchParams({ symbols: symbols.join(','), start, limit: '50', sort: 'desc' });
+      if (token) q.set('page_token', token);
+      const page = await this.data(`/v1beta1/news?${q}`);
+      for (const n of page.news ?? []) out.push({ at: n.created_at, title: n.headline, text: n.summary ?? '', symbols: n.symbols ?? [], source: n.source });
+      token = page.next_page_token;
+    } while (token && out.length < max);
+    return out.slice(0, max);
   }
 }

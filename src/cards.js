@@ -4,6 +4,16 @@ import { NAMES } from './engine/config.js';
 const pct = (x) => `${Math.abs(x * 100).toFixed(1)}%`;
 const usd = (x) => `$${x.toFixed(2)}`;
 
+/** La tarjeta cuando decide la IA: su razón, cuándo cambiaría de opinión y cuánto se podría perder. */
+export function aiCard(o, { decision, closes }) {
+  const r = o.side === 'buy' ? riskStats(closes) : null;
+  return {
+    name: NAMES[o.symbol] ?? o.symbol, why: [decision.reason], news: [],
+    risks: [decision.wrongIf ? `Cambiaría de opinión si: ${decision.wrongIf}` : 'La IA se puede equivocar.'],
+    ...(r && { loss: `En un mes malo (1 de cada 20) perderías unos ${usd(-r.badMonth * o.amount)}. Puede ser peor.` }),
+  };
+}
+
 /** Explica una orden en español: por qué sí, qué puede salir mal y cuánto se podría perder. */
 export function buildCard(o, { signal, closes, config, news = [] }) {
   const card = { name: NAMES[o.symbol] ?? o.symbol, why: [], risks: [], news };

@@ -68,6 +68,6 @@ export class Store {
   }
   resetAccount(user) {
     this.db.prepare('DELETE FROM snapshots WHERE user_id=?').run(user);
-    this.db.prepare("DELETE FROM state WHERE user_id=? AND key IN ('peak','paused','baseline','lastRun','index')").run(user);
+    this.db.prepare("DELETE FROM state WHERE user_id=? AND key IN ('peak','paused','baseline','lastRun','index','shadow','journal')").run(user);
   }
 }

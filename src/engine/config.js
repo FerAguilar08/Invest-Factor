@@ -32,6 +32,20 @@ export const STRONG = {
   maxDrawdown: 0.25, // con la bolsa entera caer 10% es normal; un freno más corto la dejaría fuera casi siempre
 };
 
+// La IA escoge empresas y cantidades; estos son los límites que no puede romper. Ver judge.js.
+export const AI = {
+  plan: 'ai',
+  safe: 'SGOV',
+  core: { SPY: 1 },
+  stocks: [...MEDIUM.stocks,
+    'AVGO', 'TSLA', 'AMD', 'NFLX', 'CRM', 'INTC', 'QCOM', 'IBM', 'PLTR', 'UBER',
+    'BRK.B', 'GS', 'WFC', 'ABBV', 'TMO', 'GE', 'BA', 'NEE', 'LIN', 'VZ'],
+  stockWeight: 0.2,
+  minOrder: 1,
+  cashCushion: 0.01,
+  maxDrawdown: 0.25,
+};
+
 export const NAMES = {
   SPY: 'S&P 500',
   SGOV: 'Deuda de EE.UU. a corto plazo', VTI: 'Bolsa completa de EE.UU.', VXUS: 'Bolsas del resto del mundo',
@@ -40,6 +54,9 @@ export const NAMES = {
   UNH: 'UnitedHealth', LLY: 'Eli Lilly', MRK: 'Merck', PFE: 'Pfizer', PG: 'Procter & Gamble', KO: 'Coca-Cola',
   PEP: 'PepsiCo', WMT: 'Walmart', COST: 'Costco', HD: 'Home Depot', MCD: "McDonald's", XOM: 'ExxonMobil',
   CVX: 'Chevron', CAT: 'Caterpillar', HON: 'Honeywell', DIS: 'Disney', CSCO: 'Cisco', ORCL: 'Oracle', TXN: 'Texas Instruments',
+  AVGO: 'Broadcom', TSLA: 'Tesla', AMD: 'AMD', NFLX: 'Netflix', CRM: 'Salesforce', INTC: 'Intel', QCOM: 'Qualcomm', IBM: 'IBM',
+  PLTR: 'Palantir', UBER: 'Uber', 'BRK.B': 'Berkshire Hathaway', GS: 'Goldman Sachs', WFC: 'Wells Fargo', ABBV: 'AbbVie',
+  TMO: 'Thermo Fisher', GE: 'GE Aerospace', BA: 'Boeing', NEE: 'NextEra Energy', LIN: 'Linde', VZ: 'Verizon',
 };
 
 export const symbolsOf = (c) => [c.safe, ...Object.keys(c.core), ...c.stocks].filter(Boolean);

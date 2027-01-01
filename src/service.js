@@ -1,10 +1,13 @@
 import { decide } from './engine/strategy.js';
 import { decideStrong } from './engine/strong.js';
+import { readDecisions, toOrders } from './engine/judge.js';
 import { maxDrawdown } from './engine/indicators.js';
 import { STRONG, NAMES, symbolsOf, maxWeight } from './engine/config.js';
-import { buildCard } from './cards.js';
+import { aiCard, buildCard } from './cards.js';
+import { growth, markOf } from './marks.js';
+import { startShadow, stepShadow } from './shadow.js';
 
-const DAY = 864e5, MAX_AVOID = 2;
+const DAY = 864e5, MAX_AVOID = 2, JOURNAL = 80;
 export class UserError extends Error {}
 
 export class Service {
@@ -201,6 +204,85 @@ export class Service {
     });
   }
 
+  /**
+   * La IA manda: recibe lo que quiere tener y lo convierte en órdenes dentro de los límites.
+   * Apunta cada decisión con su razón y el precio, para medir después si acertó.
+   */
+  runAi(raw) {
+    return this.#exclusive(async () => {
+      const { store, user, config } = this, mode = this.mode;
+      if (mode === 'off') throw new UserError('La app está apagada.');
+      const { account, positions, clock } = await this.#refresh();
+      await this.#reconcile();
+      if (!clock.open) throw new UserError('La bolsa está cerrada: la IA decide cuando abra.');
+      if (account.blocked) throw new UserError('Alpaca tiene bloqueada la cuenta.');
+      if (store.proposals(user, ['sending']).length || (await this.broker.openOrders()).length) throw new UserError('Hay órdenes en camino. Espera a que terminen.');
+      const { good, bad } = readDecisions(raw, config);
+      if (!good.length) return { notes: bad };
+      const history = await this.#history(clock.date), marks = await this.#marks(history, [...new Set([...good.map((d) => d.symbol), 'SPY'])]);
+      // Sin un precio de ahora no se opera esa empresa: puede estar suspendida.
+      const ready = good.filter((d) => marks[d.symbol] || !bad.push(`${d.symbol}: no hay precio de este momento.`));
+      await this.#followPlan(history, clock, account, positions); // el rival arranca antes de que la IA mueva algo
+      const mine = Object.fromEntries(positions.map((p) => [p.symbol, p.value]));
+      const { orders, skipped, equity } = toOrders({ decisions: ready, positions: mine, cash: account.cash, config, paused: this.paused });
+
+      const redo = new Set(ready.map((d) => d.symbol));
+      for (const p of store.proposals(user, ['pending'])) if (redo.has(p.symbol)) store.move(user, p.id, 'pending', 'expired', this.now(), 'Llegó un análisis más nuevo');
+      const quiet = mode === 'manual' ? store.proposals(user, ['rejected']).filter((p) => this.now() - p.updated_at < 7 * DAY) : [];
+      const journal = store.get(user, 'journal', []), created = [];
+      const entry = (d, more) => journal.push({
+        at: this.now(), symbol: d.symbol, action: 'hold', from: (mine[d.symbol] ?? 0) / equity, to: (mine[d.symbol] ?? 0) / equity,
+        reason: d.reason, expect: d.expect, wrongIf: d.wrongIf, mark: marks[d.symbol], spy: marks.SPY, status: 'done', ...more,
+      });
+      for (const o of orders) {
+        if (quiet.some((r) => r.symbol === o.symbol && r.side === o.side)) continue;
+        const d = ready.find((x) => x.symbol === o.symbol);
+        const p = store.addProposal(user, { ...o, card: aiCard(o, { decision: d, closes: (history[o.symbol] ?? []).map((b) => b.close) }) }, mode, this.now());
+        created.push(p);
+        entry(d, { action: o.side, to: ((mine[o.symbol] ?? 0) + (o.side === 'buy' ? o.amount : -o.amount)) / equity, status: 'pending', id: p.id });
+      }
+      for (const d of ready) if (d.weight === null || !orders.some((o) => o.symbol === d.symbol)) if (mine[d.symbol]) entry(d);
+      store.set(user, 'journal', journal.slice(-JOURNAL));
+      if (mode === 'auto') {
+        for (const p of created) {
+          if (this.mode !== 'auto') break; // apagaron a medio camino
+          try { await this.#execute(p); } catch (e) {
+            store.move(user, p.id, 'pending', 'failed', this.now(), e.message);
+            this.log('error', `${NAMES[p.symbol] ?? p.symbol}: ${e.message}`);
+          }
+        }
+      }
+      return { created: created.length, notes: [...bad, ...skipped] };
+    });
+  }
+  async #marks(history, symbols) {
+    const prices = await this.broker.prices(symbols);
+    return Object.fromEntries(symbols.map((s) => [s, markOf(history[s], prices[s])]).filter(([, m]) => m));
+  }
+  /** Lleva la cuenta de qué habría hecho el plan de reglas desde que la IA tomó el mando. */
+  async #followPlan(history, clock, account, positions) {
+    const { store, user } = this, old = store.get(user, 'shadow');
+    const symbols = [...new Set([...symbolsOf(STRONG), ...positions.map((p) => p.symbol), ...Object.keys(old?.held ?? {})])].filter((s) => history[s]);
+    const marks = await this.#marks(history, symbols);
+    const start = old ?? startShadow({ cash: account.cash, positions: positions.filter((p) => marks[p.symbol]), marks, today: clock.date });
+    const next = stepShadow(start, { history, marks, today: clock.date, open: clock.open });
+    store.set(user, 'shadow', next);
+    return next;
+  }
+  /** Las decisiones de la IA, con cómo terminó cada orden y cuánto se movió desde entonces contra el S&P 500. */
+  async #journal(history) {
+    const { store, user } = this, journal = store.get(user, 'journal', []);
+    if (!journal.length) return [];
+    for (const j of journal) if (j.status === 'pending' || j.status === 'sending') j.status = store.proposal(user, j.id)?.status ?? j.status;
+    const marks = await this.#marks(history, [...new Set([...journal.map((j) => j.symbol), 'SPY'])]);
+    for (const j of journal) {
+      j.since = growth(history[j.symbol], j.mark, marks[j.symbol]);
+      j.market = growth(history.SPY, j.spy, marks.SPY);
+    }
+    store.set(user, 'journal', journal.map(({ since, market, ...j }) => j));
+    return journal.toReversed();
+  }
+
   approve(id) {
     return this.#exclusive(async () => {
       const p = this.store.proposal(this.user, id);
@@ -251,7 +333,7 @@ export class Service {
     const { store, user } = this;
     const spy = (await this.#history(today)).SPY, ref = spy.at(-1);
     if (!ref) throw new Error('no hay precios.');
-    const mark = { date: ref.date, ratio: (await this.broker.price('SPY')) / ref.close };
+    const mark = markOf(spy, await this.broker.price('SPY'));
     const saved = store.get(user, 'index') ?? { start: null, days: {} };
     if (invested && !saved.start) saved.start = { ...mark, day: today };
     saved.days[today] = mark;
@@ -269,13 +351,21 @@ export class Service {
       const { store, user } = this;
       const baseline = store.get(user, 'baseline');
       const snaps = store.snapshots(user);
-      let index = () => null, warning = null;
+      let index = () => null, warning = null, plan = null, journal = [];
       try { index = await this.#index(clock.date, positions.length > 0); } catch (e) { warning = `No se pudo comparar con el S&P 500: ${e.message}`; }
+      if (this.config.plan === 'ai') {
+        try {
+          const history = await this.#history(clock.date);
+          journal = await this.#journal(history);
+          plan = await this.#followPlan(history, clock, account, positions);
+        } catch (e) { warning ??= `No se pudo comparar con el plan de reglas: ${e.message}`; }
+      }
       const series = snaps.map((s) => ({
         date: s.date,
         app: s.equity,
         cetes: baseline.equity * (1 + (this.cetesRate / 100) * ((new Date(s.date) - new Date(baseline.date)) / DAY / 360)),
         sp500: index(s.date) && baseline.equity * index(s.date),
+        ...(plan && { plan: s.date < plan.start ? s.equity : plan.days[s.date] ?? null }),
       }));
       return {
         mode: this.mode, paused: this.paused, warning, cetesRate: this.cetesRate,
@@ -285,7 +375,7 @@ export class Service {
         positions: positions.map((p) => ({ ...p, name: NAMES[p.symbol] ?? p.symbol, kind: p.symbol === this.config.safe ? 'safe' : p.symbol in this.config.core ? 'etf' : 'stock' })).sort((a, b) => b.value - a.value),
         proposals: store.proposals(user, ['pending']),
         sending: store.proposals(user, ['sending']).length,
-        events: store.events(user),
+        events: store.events(user), journal, planSince: plan?.start ?? null,
       };
     });
   }
