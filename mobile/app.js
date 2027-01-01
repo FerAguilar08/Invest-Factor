@@ -1,5 +1,7 @@
 // Página del cel. Lee "app/state" (lo escribe la revisión diaria) y guarda en "app/choices" lo que la persona elige.
-import { $, clock, el, usd } from './util.js';
+import { $, clock, el, inText, pesos, setTimes, usd } from './util.js';
+import { setupAsk } from './ask.js';
+import { renderGoal, setupGoal } from './goal.js';
 import { renderStats } from './stats.js';
 
 const when = (t) => {
@@ -27,6 +29,9 @@ function answer(p, yes) {
 
 function render() {
   if (!state) return;
+  const have = choices.mine && choices.goal?.have;
+  setTimes(have ? have / state.baseline.equity : 1);
+  $('kind').textContent = have ? `Simulado con ${pesos(have)}` : 'Cuenta de práctica';
   const s = state, mode = modeNow(), on = mode !== 'off', diff = s.equity - s.baseline.equity;
   $('money').textContent = usd(s.equity);
   $('change').textContent = Math.abs(diff) < 0.5 ? 'Sin cambios todavía' : `${diff > 0 ? '+' : '−'}${usd(Math.abs(diff))} (${Math.abs((diff / s.baseline.equity) * 100).toFixed(1)}%)`;
@@ -56,6 +61,9 @@ function render() {
   $('cards').replaceChildren(...pending.map(card));
   holdings(on);
   decisions();
+  fresh();
+  week();
+  drawGoal();
   drawStats();
 }
 
@@ -123,7 +131,7 @@ function info(p) {
   if (p.gain != null) text.push(`${p.gain >= 0 ? 'Ganancia' : 'Pérdida'}: ${usd(Math.abs(p.gain), true)}`);
   if (p.symbol === 'SPY') text.push('Son las 500 empresas más grandes de Estados Unidos juntas.');
   else if (p.why) text.push(p.why[0]);
-  if (p.loss) text.push(p.loss);
+  if (p.loss) text.push(inText(p.loss));
   const last = !p.why && state.decisions?.find((d) => d.symbol === p.symbol && d.status === 'done');
   if (last) text.push(`La IA dice: ${last.reason}`, ...(last.wrongIf ? [`Cambiaría de opinión si: ${last.wrongIf}`] : []));
   if (p.why && p.risks?.[0]) text.push(p.risks[0]);
@@ -134,25 +142,47 @@ function info(p) {
   $('info').showModal();
 }
 
+/** Lo que pasó desde la última vez que dijo "Entendido"; si nunca lo ha dicho, lo del último día. */
+function fresh() {
+  const since = choices.seenAt ?? state.checkedAt - 864e5, list = ready ? state.events.filter((e) => e.at > since && !['info', 'stop'].includes(e.kind)) : [];
+  $('fresh').hidden = !list.length;
+  $('fresh-list').replaceChildren(...list.slice(0, 3).map((e) => el('li', { textContent: inText(e.text) })), ...(list.length > 3 ? [el('li', { textContent: `Y ${list.length - 3} más, en Rendimiento.` })] : []));
+}
+function week() {
+  const w = state.week;
+  $('week').hidden = !w || state.checkedAt - w.at > 7 * 864e5;
+  if (!w) return;
+  const gap = w.sp500 == null ? null : w.pct - w.sp500, few = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  $('w-main').textContent = Math.abs(w.gain) < .5 ? 'Quedaste igual' : `${w.gain > 0 ? 'Ganaste' : 'Perdiste'} ${usd(Math.abs(w.gain))}`;
+  $('w-text').textContent = w.text;
+  $('w-foot').textContent = [gap == null ? '' : Math.abs(gap) < .0005 ? 'Igual que el S&P 500' : `${Math.abs(gap * 100).toFixed(1)}% ${gap > 0 ? 'mejor' : 'peor'} que el S&P 500`, few(w.done, 'movimiento', 'movimientos'), w.stopped ? few(w.stopped, 'frenado', 'frenados') : ''].filter(Boolean).join(' · ');
+}
+
+$('seen').addEventListener('click', () => save({ seenAt: Date.now() }));
+setupGoal({ choices: () => choices, save });
+setupAsk(() => state);
 $('power').addEventListener('click', () => save({ mode: modeNow() === 'off' ? 'auto' : 'off' }));
 $('ask').addEventListener('click', () => save({ mode: modeNow() === 'manual' ? 'auto' : 'manual' }));
 $('resume').addEventListener('click', () => save({ resumeAt: Date.now() }));
 $('close').addEventListener('click', () => $('info').close());
 $('info').addEventListener('click', (e) => { if (e.target === $('info')) $('info').close(); });
 
-// Las dos páginas: inicio y rendimiento.
-function show(stats) {
-  $('home').hidden = stats; $('stats').hidden = !stats;
-  document.body.classList.toggle('stats', stats);
-  for (const [id, here] of [['tab-home', !stats], ['tab-stats', stats]]) here ? $(id).setAttribute('aria-current', 'page') : $(id).removeAttribute('aria-current');
+// Las tres páginas.
+const PAGES = ['home', 'stats', 'goal'];
+function show(page) {
+  for (const p of PAGES) {
+    $(p).hidden = p !== page;
+    document.body.classList.toggle(p, p === page);
+    p === page ? $(`tab-${p}`).setAttribute('aria-current', 'page') : $(`tab-${p}`).removeAttribute('aria-current');
+  }
   scrollTo(0, 0);
-  if (stats) drawStats();
+  drawStats(); drawGoal();
 }
-$('tab-home').addEventListener('click', () => show(false));
-$('tab-stats').addEventListener('click', () => show(true));
-show(false);
+const drawGoal = () => state && !$('goal').hidden && renderGoal({ choices, ready });
 const drawStats = () => state && !$('stats').hidden && renderStats({ state, info });
-addEventListener('resize', drawStats);
+addEventListener('resize', () => { drawStats(); drawGoal(); });
+for (const p of PAGES) $(`tab-${p}`).addEventListener('click', () => show(p));
+show('home');
 
 const fail = (text) => { if (!state) $('message').textContent = text; };
 const timer = setTimeout(() => fail('Está tardando. Revisa tu internet.'), 10_000);

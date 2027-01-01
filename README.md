@@ -50,6 +50,8 @@ En el cel manda una IA (Claude, en una tarea programada, cada hora con la bolsa 
 3. Otra IA, el crítico (`docs/critico.md`), revisa lo que imprime `npm run phone -- <carpeta> --critic` y escribe `critic.json`. Solo puede frenar o achicar. Sin su visto bueno, esa orden no sale.
 4. `npm run phone -- <carpeta>` lo convierte en órdenes dentro de los límites de `src/engine/judge.js`: solo empresas de la lista, máximo 20% en cada una, sin deuda, y sin compras con el freno de 25% puesto.
 
+La app del cel también trae avisos, el resumen de la semana (`src/week.js`; los números los pone el código y el texto la IA), una meta con cuánto ahorrar al mes (`mobile/plan.js`) y un chat que contesta con los datos de la última revisión y no puede operar (`mobile/ask.js`).
+
 `src/score.js` la califica: cada idea vence en la fecha que ella misma puso, y acierta si le ganó al S&P 500. Con menos de 30 no se saca ninguna conclusión. También mide si el crítico frenó bien.
 
 `src/shadow.js` calcula cuánto llevaría el plan de reglas con la misma cuenta, para saber si la IA aporta algo. No se puede probar con años pasados, porque la IA ya sabe qué pasó. Con `--plan` vuelven a decidir las reglas.

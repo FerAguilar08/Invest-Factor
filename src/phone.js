@@ -2,6 +2,7 @@
 // "memory" es lo que la app necesita recordar entre una revisión y otra, porque aquí no se queda prendida.
 import { Service, UserError } from './service.js';
 import { Store } from './store.js';
+import { weekOf } from './week.js';
 import { charts } from './chart.js';
 import { AI, NAMES, STRONG } from './engine/config.js';
 
@@ -95,6 +96,10 @@ export async function review({ broker, choices = null, memory = null, ai = null,
   }
 
   const s = await service.status();
+  if (typeof ai?.week === 'string' && ai.week.trim()) {
+    const today = (await broker.clock()).date, week = weekOf({ series: s.series, baseline: s.baseline, decisions: s.journal, today, at: now, text: ai.week });
+    if (week) store.set(user, 'week', week);
+  }
   const next = !thinks && s.mode !== 'off' && !s.paused && !s.market.open && !s.proposals.length ? (await preview(broker, { ...options, avoid: service.avoid })).proposals : [];
   const start = store.get(user, 'index')?.start;
   // La gráfica es un adorno: si Alpaca no la da, la revisión sigue.
@@ -102,6 +107,7 @@ export async function review({ broker, choices = null, memory = null, ai = null,
   const chart = start?.at ? await (async () => charts({ broker, start, price: spy ? spy.value / Number(spy.qty) : await broker.price('SPY'), equity: s.equity, now }))().catch(() => null) : null;
   const state = {
     score: { ...s.score, last: s.score.last.map((b) => ({ ...b, name: NAMES[b.symbol] ?? b.symbol })) },
+    week: store.get(user, 'week') ?? null, mind: String(store.get(user, 'notes') ?? '').slice(0, 5000),
     brain, planSince: s.planSince, decisions: s.journal.slice(0, 30).map(({ at, symbol, action, from, to, reason, expect, wrongIf, chance, days, critic, status, since, market }) => ({ at, symbol, name: NAMES[symbol] ?? symbol, action, from, to, reason, expect, wrongIf, chance, days, critic, status, since, market })),
     checkedAt: now, nextReview: nextReview(s.market, now), notes,
     ai: store.get(user, 'ai'), avoid: Object.entries(service.avoid).map(([symbol, a]) => ({ symbol, ...a })),

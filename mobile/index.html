@@ -15,7 +15,7 @@
 </div>
 <p id="message" role="status">Cargando…</p>
 <main id="app" hidden>
-  <header><strong>Invest Factor</strong><span>Cuenta de práctica</span></header>
+  <header><strong>Invest Factor</strong><span id="kind">Cuenta de práctica</span></header>
   <div id="home">
   <section id="top">
     <p id="money" class="big"></p>
@@ -25,6 +25,18 @@
     <button id="power" role="switch"><span id="power-text"></span><i></i></button>
     <p id="next" role="status"></p>
     <button id="ask" class="quiet"></button>
+  </section>
+  <button id="talk-open" class="glass" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11h-8l-4 4v-4H5z"/></svg>Pregúntale a la IA</button>
+  <section id="fresh" class="glass" hidden>
+    <h2>Avisos</h2>
+    <ul id="fresh-list"></ul>
+    <button id="seen" class="quiet">Entendido</button>
+  </section>
+  <section id="week" class="glass" hidden>
+    <h2>Tu semana</h2>
+    <p id="w-main"></p>
+    <p id="w-text"></p>
+    <p id="w-foot"></p>
   </section>
   <section id="brake" class="glass" hidden>
     <h2 id="brake-title"></h2>
@@ -83,12 +95,43 @@
     <p id="checked"></p>
     <p class="foot"><a href="https://claude.ai/artifact/KBsJaSVbkTLf8V5Mi8cn2a">Practicar con años pasados</a></p>
   </div>
+  <div id="goal" hidden>
+    <section class="hero">
+      <h1 id="m-label"></h1>
+      <p id="m-big" class="big"></p>
+      <p id="m-sub"></p>
+    </section>
+    <section class="glass" id="form">
+      <label>Quiero juntar<span>$<input id="f-target" inputmode="numeric" autocomplete="off" placeholder="50,000"></span></label>
+      <label>En cuántos años<span><input id="f-years" inputmode="numeric" autocomplete="off" placeholder="3"></span></label>
+      <label>Ya tengo<span>$<input id="f-have" inputmode="numeric" autocomplete="off" placeholder="2,000"></span></label>
+    </section>
+    <section class="glass" id="result" hidden>
+      <h2>Cuánto poner</h2>
+      <div id="cases"></div>
+      <div id="fan"></div>
+      <p id="fan-text"></p>
+    </section>
+    <section class="glass">
+      <button id="mine" role="switch"><span>Ver la app con lo que tengo</span><i></i></button>
+      <p id="mine-text">Cambia los $100,000 de práctica por tu cantidad, para ver cuánto llevarías. Sigue siendo simulado y no cuenta si sube o baja el dólar.</p>
+    </section>
+    <p class="foot">Es un cálculo, no una promesa: supone 7% de ganancia típica al año. No cuenta inflación, comisiones ni impuestos.</p>
+  </div>
   <p id="warn">Invertir tiene riesgo. Puedes perder dinero.</p>
 </main>
 <nav id="tabs" class="glass" hidden>
   <button id="tab-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Inicio</button>
   <button id="tab-stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 3 7-9M15 5h5v5"/></svg>Rendimiento</button>
+  <button id="tab-goal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h12l-3 4 3 4H6"/></svg>Meta</button>
 </nav>
+<dialog id="chat" class="glass" aria-labelledby="chat-name">
+  <header><h2 id="chat-name">Pregúntale a la IA</h2><button id="chat-close" aria-label="Cerrar">✕</button></header>
+  <div id="talk" aria-live="polite"></div>
+  <div id="ideas"></div>
+  <form id="say"><input id="q" maxlength="500" autocomplete="off" placeholder="Escribe tu pregunta" aria-label="Tu pregunta"><button id="send">Enviar</button></form>
+  <p>Se puede equivocar. Desde aquí no compra ni vende.</p>
+</dialog>
 <dialog id="info" class="glass" aria-labelledby="info-name">
   <h2 id="info-name"></h2>
   <p id="info-amount"></p>

@@ -1,8 +1,7 @@
 // Página de rendimiento: la gráfica, contra quién compites, tus números y los movimientos.
-import { $, clock, el, usd } from './util.js';
+import { $, clock, el, inText, mk, usd } from './util.js';
 
-const NS = 'http://www.w3.org/2000/svg', H = 216;
-const mk = (tag, attrs, ...kids) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); n.append(...kids); return n; };
+const H = 216;
 const money = (x) => (Math.abs(x) < .5 ? usd(0) : `${x > 0 ? '+' : '−'}${usd(Math.abs(x))}`);
 const pct = (x, d = 1) => (Math.abs(x) < .5 / 10 ** (d + 2) ? `${(0).toFixed(d)}%` : `${x > 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(d)}%`);
 const day = (t, o = { day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('es-MX', o);
@@ -66,7 +65,7 @@ export function renderStats({ state, info }) {
 
   const moves = state.events.filter((e) => e.kind !== 'info');
   $('events').replaceChildren(...moves.slice(0, whole ? 40 : 5).map((e) => el('li', {},
-    el('span', { textContent: e.text.replace(/\$(\d+(?:\.\d+)?)/g, (_, x) => usd(Number(x))) }), el('small', { textContent: day(e.at) }))));
+    el('span', { textContent: inText(e.text) }), el('small', { textContent: day(e.at) }))));
   if (!moves.length) $('events').append(el('li', { textContent: 'Todavía no hay movimientos.' }));
   $('all').hidden = moves.length <= 5;
   $('all').textContent = whole ? 'Ver menos' : `Ver los ${moves.length}`;

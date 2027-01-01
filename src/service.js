@@ -245,6 +245,7 @@ export class Service {
         created.push(p);
         entry(d, { action: o.side, to: ((mine[o.symbol] ?? 0) + (o.side === 'buy' ? o.amount : -o.amount)) / equity, status: 'pending', id: p.id });
       }
+      for (const d of stopped) this.log('critic', `El crítico frenó la ${d.side === 'buy' ? 'compra' : 'venta'} de ${NAMES[d.symbol] ?? d.symbol}.`);
       for (const d of stopped) entry(d, { action: d.side, to: d.weight, status: 'blocked' });
       for (const d of ready) if (d.weight === null || !orders.some((o) => o.symbol === d.symbol)) if (mine[d.symbol]) entry(d);
       store.set(user, 'journal', journal.slice(-JOURNAL));
