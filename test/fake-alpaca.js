@@ -61,6 +61,7 @@ export async function fakeAlpaca({ dates, prices, cash = 100 }) {
       const names = Object.keys(bars), half = Math.ceil(names.length / 2), second = url.searchParams.get('page_token');
       return json({ bars: Object.fromEntries((second ? names.slice(half) : names.slice(0, half)).map((n) => [n, bars[n]])), next_page_token: second ? null : 'p2' });
     }
+    if (path === '/v2/stocks/SPY/trades/latest') return state.noPrice ? json({ message: 'sin datos' }, 500) : json({ trade: { p: state.spyNow ?? price('SPY') } });
     if (path === '/v1beta1/news') return json({ news: [] });
     json({ message: `sin ruta ${path}` }, 404);
   });

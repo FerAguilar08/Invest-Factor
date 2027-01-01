@@ -91,6 +91,12 @@ export class Alpaca {
     const end = new Date(Date.now() - 16 * 60_000).toISOString();
     return this.#allBars(symbols, { timeframe: '1Day', start, end, adjustment: 'all', feed }, (b) => ({ date: b.t.slice(0, 10), close: b.c }));
   }
+  /** Último precio, casi al momento (bolsa IEX, gratis). */
+  async price(symbol) {
+    const p = (await this.data(`/v2/stocks/${encodeURIComponent(symbol)}/trades/latest?feed=iex`)).trade?.p;
+    if (!(p > 0)) throw new BrokerError(`No hay precio de ${symbol}.`);
+    return p;
+  }
   /** Bloques de 5 minutos casi al momento, solo de la bolsa IEX (gratis): { SYM: [{t, close}] } */
   fiveMinuteBars(symbols, start, end = null) {
     return this.#allBars(symbols, { timeframe: '5Min', start, ...(end && { end }), adjustment: 'split', feed: 'iex' }, (b) => ({ t: Date.parse(b.t), close: b.c }));

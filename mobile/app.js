@@ -111,7 +111,7 @@ function info(p) {
 
 function versus() {
   const rows = state.series.filter((r) => r.sp500 != null), box = $('chart');
-  if (rows.length < 2) { $('verdict').textContent = 'Mañana empieza tu gráfica.'; box.replaceChildren(); return; }
+  if (rows.length < 2) { $('verdict').textContent = state.warning ? 'Ahorita no se pudo comparar con el S&P 500.' : 'Mañana empieza tu gráfica.'; box.replaceChildren(); return; }
   const last = rows.at(-1), gap = last.app - last.sp500;
   $('verdict').textContent = `Vas ${usd(Math.abs(gap))} ${gap >= 0 ? 'arriba' : 'abajo'} del S&P 500.${rows.length < 250 ? ' Todavía es muy pronto.' : ''}`;
   const NS = 'http://www.w3.org/2000/svg', W = box.clientWidth || 340, H = 168, R = 62;

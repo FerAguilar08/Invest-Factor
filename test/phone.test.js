@@ -38,6 +38,28 @@ test('cel: automático compra una vez y recuerda entre revisiones', async (t) =>
   assert.equal(fake.state.orders.length, 6);
   assert.deepEqual([b.series.length, b.baseline.date], [2, dates[400]]);
 });
+test('cel: el S&P 500 se compara desde la primera compra y con el precio del momento', async (t) => {
+  const { fake, prices, go } = await setup(t);
+  const sp = (s) => s.series.map((r) => Math.round(r.sp500 * 1000) / 1000), close = prices.SPY;
+  fake.state.open = false;
+  assert.deepEqual(sp(await go({ mode: 'auto' })), [100]);
+  // Abre 5% abajo del cierre y ahí compra: esa caída no cuenta para nadie.
+  fake.state.open = true; fake.state.day = 401; fake.state.spyNow = close[400] * 0.95;
+  assert.deepEqual(sp(await go({ mode: 'auto' })), [100, 100]);
+  // El mismo día el S&P sube 2%: se ve de inmediato, sin esperar al cierre.
+  fake.state.spyNow = close[400] * 0.95 * 1.02;
+  assert.deepEqual(sp(await go({ mode: 'auto' })), [100, 102]);
+  // Otro día: lo de ayer se queda como se vio ayer.
+  fake.state.day = 402; fake.state.spyNow = close[400] * 0.95 * 1.1;
+  assert.deepEqual(sp(await go({ mode: 'auto' })), [100, 102, 110]);
+  // Un dividendo ajusta los cierres pasados: la compra queda más abajo, y hoy el precio real no cambia.
+  for (let i = 0; i <= 400; i++) close[i] *= 0.99;
+  assert.equal(sp(await go({ mode: 'auto' })).at(-1), Math.round(110 / 0.99 * 1000) / 1000);
+  // Sin precio del momento no inventa: avisa y no compara.
+  fake.state.noPrice = true;
+  const s = await go({ mode: 'auto' });
+  assert.ok(s.series.every((r) => r.sp500 === null) && /S&P 500/.test(s.warning));
+});
 test('cel: con permiso solo hace lo aceptado, una vez, y calla lo rechazado', async (t) => {
   const { fake, now, go } = await setup(t);
   const a = await go({ mode: 'manual' });

@@ -10,7 +10,7 @@ const slim = (p) => ({ symbol: p.symbol, side: p.side, amount: p.amount, name: p
 export async function preview(broker, { avoid = {}, ...options } = {}) {
   // Solo se copian las consultas: comprar, vender y cancelar ni siquiera existen aquí.
   const dry = { clock: async () => ({ ...(await broker.clock()), open: true }) };
-  for (const m of ['account', 'positions', 'openOrders', 'findOrder', 'dailyBars', 'news']) dry[m] = (...x) => broker[m](...x);
+  for (const m of ['account', 'positions', 'openOrders', 'findOrder', 'dailyBars', 'price', 'news']) dry[m] = (...x) => broker[m](...x);
   const service = new Service({ ...options, broker: dry, store: new Store() });
   service.store.set(service.user, 'avoid', avoid);
   await service.setMode('manual');

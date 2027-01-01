@@ -242,21 +242,40 @@ export class Service {
     });
   }
 
+  /**
+   * Cuánto ha cambiado el S&P 500 desde la primera compra. Antes de comprar nada no hay qué comparar: vale 1.
+   * Cada precio se guarda contra el último cierre, a la misma hora que el valor de la cuenta. Así la comparación
+   * es pareja y los dividendos, que Alpaca descuenta después de los cierres pasados, no la mueven.
+   */
+  async #index(today, invested) {
+    const { store, user } = this;
+    const spy = (await this.#history(today)).SPY, ref = spy.at(-1);
+    if (!ref) throw new Error('no hay precios.');
+    const mark = { date: ref.date, ratio: (await this.broker.price('SPY')) / ref.close };
+    const saved = store.get(user, 'index') ?? { start: null, days: {} };
+    if (invested && !saved.start) saved.start = { ...mark, day: today };
+    saved.days[today] = mark;
+    store.set(user, 'index', saved);
+    const close = (date) => spy.findLast((b) => b.date <= date)?.close, value = (m) => close(m.date) * m.ratio;
+    return (date) => {
+      if (!saved.start || date < saved.start.day) return 1;
+      return (saved.days[date] ? value(saved.days[date]) : close(date)) / value(saved.start) || null;
+    };
+  }
+
   status() {
     return this.#exclusive(async () => {
       const { account, positions, clock, drop } = await this.#refresh();
       const { store, user } = this;
       const baseline = store.get(user, 'baseline');
       const snaps = store.snapshots(user);
-      let spy = null, warning = null;
-      try { spy = (await this.#history(clock.date)).SPY; } catch (e) { warning = `No se pudo comparar con el S&P 500: ${e.message}`; }
-      const at = (date) => spy?.findLast((b) => b.date <= date)?.close;
-      const spy0 = at(baseline.date);
+      let index = () => null, warning = null;
+      try { index = await this.#index(clock.date, positions.length > 0); } catch (e) { warning = `No se pudo comparar con el S&P 500: ${e.message}`; }
       const series = snaps.map((s) => ({
         date: s.date,
         app: s.equity,
         cetes: baseline.equity * (1 + (this.cetesRate / 100) * ((new Date(s.date) - new Date(baseline.date)) / DAY / 360)),
-        sp500: spy0 ? (baseline.equity * at(s.date)) / spy0 : null,
+        sp500: index(s.date) && baseline.equity * index(s.date),
       }));
       return {
         mode: this.mode, paused: this.paused, warning, cetesRate: this.cetesRate,
