@@ -40,7 +40,7 @@ export async function headlines(broker, options = {}) {
 }
 
 /** `brain`: quién decide. "plan" son las reglas fijas; "ai" es la IA, con los límites de judge.js. */
-export async function review({ broker, choices = null, memory = null, ai = null, brain = 'plan', ...options }) {
+export async function review({ broker, choices = null, memory = null, ai = null, critic = null, brain = 'plan', ...options }) {
   const thinks = brain === 'ai';
   const store = new Store(), service = new Service({ config: thinks ? AI : STRONG, ...options, broker, store }), user = service.user;
   if (memory) store.restore(user, memory);
@@ -74,7 +74,7 @@ export async function review({ broker, choices = null, memory = null, ai = null,
       }
       store.set(user, 'answersAt', seen);
     } else if (mode !== 'manual') store.set(user, 'answersAt', seen);
-    if (mode !== 'off' && ai?.decisions?.length) notes.push(...((await attempt(() => service.runAi(ai.decisions)))?.notes ?? []));
+    if (mode !== 'off' && ai?.decisions?.length) notes.push(...((await attempt(() => service.runAi(ai.decisions, critic)))?.notes ?? []));
   } else if (mode === 'manual' && answers.length) {
     const find = (key) => store.proposals(user, ['pending']).find((p) => `${p.side}:${p.symbol}` === key);
     for (const [key, a] of answers) { const p = !a.yes && find(key); if (p) service.reject(p.id); }
@@ -101,7 +101,7 @@ export async function review({ broker, choices = null, memory = null, ai = null,
   const spy = s.positions.find((p) => p.symbol === 'SPY');
   const chart = start?.at ? await (async () => charts({ broker, start, price: spy ? spy.value / Number(spy.qty) : await broker.price('SPY'), equity: s.equity, now }))().catch(() => null) : null;
   const state = {
-    brain, planSince: s.planSince, decisions: s.journal.slice(0, 30).map(({ at, symbol, action, from, to, reason, expect, wrongIf, status, since, market }) => ({ at, symbol, name: NAMES[symbol] ?? symbol, action, from, to, reason, expect, wrongIf, status, since, market })),
+    brain, planSince: s.planSince, decisions: s.journal.slice(0, 30).map(({ at, symbol, action, from, to, reason, expect, wrongIf, critic, status, since, market }) => ({ at, symbol, name: NAMES[symbol] ?? symbol, action, from, to, reason, expect, wrongIf, critic, status, since, market })),
     checkedAt: now, nextReview: nextReview(s.market, now), notes,
     ai: store.get(user, 'ai'), avoid: Object.entries(service.avoid).map(([symbol, a]) => ({ symbol, ...a })),
     answersAt: store.get(user, 'answersAt', 0), resumeAt: store.get(user, 'resumeAt', 0),

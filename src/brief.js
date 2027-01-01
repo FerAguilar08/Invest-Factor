@@ -46,7 +46,7 @@ export async function brief({ broker, memory = null, now = Date.now(), deep = []
 
   if (saved.notes) out.push('', '# Mis notas de la revisión anterior', saved.notes);
   const journal = (saved.journal ?? []).slice(-25).reverse();
-  if (journal.length) out.push('', '# Lo que decidí y cómo va (cambio desde entonces | S&P 500)');
-  for (const j of journal) out.push(`- ${new Date(j.at).toISOString().slice(0, 10)} ${j.action} ${j.symbol} ${(j.from * 100).toFixed(0)}%→${(j.to * 100).toFixed(0)}% [${j.status}] ${pct(growth(bars[j.symbol], j.mark, marks[j.symbol]) - 1)} | ${pct(growth(bars.SPY, j.spy, marks.SPY) - 1)}. ${j.reason} | Espero: ${j.expect || '—'} | Me equivoco si: ${j.wrongIf || '—'}`);
+  if (journal.length) out.push('', '# Lo que decidí y cómo va (cambio desde entonces | S&P 500). [blocked] es lo que frenó el crítico: sirve para saber si frena bien');
+  for (const j of journal) out.push(`- ${new Date(j.at).toISOString().slice(0, 10)} ${j.action} ${j.symbol} ${(j.from * 100).toFixed(0)}%→${(j.to * 100).toFixed(0)}% [${j.status}] ${pct(growth(bars[j.symbol], j.mark, marks[j.symbol]) - 1)} | ${pct(growth(bars.SPY, j.spy, marks.SPY) - 1)}. ${j.reason} | Espero: ${j.expect || '—'} | Me equivoco si: ${j.wrongIf || '—'}${j.critic ? ` | Crítico: ${j.critic}` : ''}`);
   return out.join('\n');
 }

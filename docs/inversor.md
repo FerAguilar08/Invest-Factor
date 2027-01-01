@@ -35,6 +35,10 @@ Si una cifra trae OJO o dos fuentes no coinciden, se busca el reporte original. 
 5. **Si dentro de un año salió mal, ¿por qué fue?** Eso va en `wrongIf`.
 6. En `expect`, escribir la probabilidad y el plazo ("70% de que le gane al S&P 500 en 6 meses"), para después medir si mis 70% se cumplen 7 de cada 10 veces.
 
+## El crítico
+
+Cada compra o venta la revisa otra IA (`docs/critico.md`), que busca cómo tumbarla. Sin su revisión el código no opera, y ella solo puede frenar o achicar. Si la frena, no se insiste: hace falta un hecho nuevo, escrito en `newFact`, y nunca se reescribe la idea solo para que pase. En la noche se mide también al crítico: lo que frenó, ¿le ganó o le perdió al S&P 500?
+
 ## Ideas que sí tienen respaldo
 
 Ninguna funciona siempre, y todas pasan años malos. Sirven para buscar, no para comprar en automático.

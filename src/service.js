@@ -1,6 +1,6 @@
 import { decide } from './engine/strategy.js';
 import { decideStrong } from './engine/strong.js';
-import { readDecisions, toOrders } from './engine/judge.js';
+import { readDecisions, ticket, toOrders, withCritic } from './engine/judge.js';
 import { maxDrawdown } from './engine/indicators.js';
 import { STRONG, NAMES, symbolsOf, maxWeight } from './engine/config.js';
 import { aiCard, buildCard } from './cards.js';
@@ -209,7 +209,7 @@ export class Service {
    * La IA manda: recibe lo que quiere tener y lo convierte en órdenes dentro de los límites.
    * Apunta cada decisión con su razón y el precio, para medir después si acertó.
    */
-  runAi(raw) {
+  runAi(raw, critic = null) {
     return this.#exclusive(async () => {
       const { store, user, config } = this, mode = this.mode;
       if (mode === 'off') throw new UserError('La app está apagada.');
@@ -222,18 +222,20 @@ export class Service {
       if (!good.length) return { notes: bad };
       const history = await this.#history(clock.date), marks = await this.#marks(history, [...new Set([...good.map((d) => d.symbol), 'SPY'])]);
       // Sin un precio de ahora no se opera esa empresa: puede estar suspendida.
-      const ready = good.filter((d) => marks[d.symbol] || !bad.push(`${d.symbol}: no hay precio de este momento.`));
+      const priced = good.filter((d) => marks[d.symbol] || !bad.push(`${d.symbol}: no hay precio de este momento.`));
       await this.#followPlan(history, clock, account, positions); // el rival arranca antes de que la IA mueva algo
       const mine = Object.fromEntries(positions.map((p) => [p.symbol, p.value]));
+      const journal = store.get(user, 'journal', []), created = [];
+      const blocked = journal.filter((j) => j.status === 'blocked' && this.now() - j.at < 3 * DAY).map((j) => ({ symbol: j.symbol, side: j.action }));
+      const { passed: ready, stopped, notes } = withCritic({ decisions: priced, critic, id: ticket(raw), positions: mine, cash: account.cash, config, blocked });
       const { orders, skipped, equity } = toOrders({ decisions: ready, positions: mine, cash: account.cash, config, paused: this.paused });
 
-      const redo = new Set(ready.map((d) => d.symbol));
+      const redo = new Set(priced.map((d) => d.symbol));
       for (const p of store.proposals(user, ['pending'])) if (redo.has(p.symbol)) store.move(user, p.id, 'pending', 'expired', this.now(), 'Llegó un análisis más nuevo');
       const quiet = mode === 'manual' ? store.proposals(user, ['rejected']).filter((p) => this.now() - p.updated_at < 7 * DAY) : [];
-      const journal = store.get(user, 'journal', []), created = [];
       const entry = (d, more) => journal.push({
         at: this.now(), symbol: d.symbol, action: 'hold', from: (mine[d.symbol] ?? 0) / equity, to: (mine[d.symbol] ?? 0) / equity,
-        reason: d.reason, expect: d.expect, wrongIf: d.wrongIf, mark: marks[d.symbol], spy: marks.SPY, status: 'done', ...more,
+        reason: d.reason, expect: d.expect, wrongIf: d.wrongIf, mark: marks[d.symbol], spy: marks.SPY, status: 'done', ...(d.critic && { critic: d.critic }), ...more,
       });
       for (const o of orders) {
         if (quiet.some((r) => r.symbol === o.symbol && r.side === o.side)) continue;
@@ -242,6 +244,7 @@ export class Service {
         created.push(p);
         entry(d, { action: o.side, to: ((mine[o.symbol] ?? 0) + (o.side === 'buy' ? o.amount : -o.amount)) / equity, status: 'pending', id: p.id });
       }
+      for (const d of stopped) entry(d, { action: d.side, to: d.weight, status: 'blocked' });
       for (const d of ready) if (d.weight === null || !orders.some((o) => o.symbol === d.symbol)) if (mine[d.symbol]) entry(d);
       store.set(user, 'journal', journal.slice(-JOURNAL));
       if (mode === 'auto') {
@@ -253,7 +256,7 @@ export class Service {
           }
         }
       }
-      return { created: created.length, notes: [...bad, ...skipped] };
+      return { created: created.length, notes: [...bad, ...notes, ...skipped] };
     });
   }
   async #marks(history, symbols) {

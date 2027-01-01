@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Alpaca } from '../src/broker/alpaca.js';
 import { brief } from '../src/brief.js';
 import { AI, STRONG } from '../src/engine/config.js';
-import { readDecisions, toOrders } from '../src/engine/judge.js';
+import { readDecisions, ticket, toOrders, withCritic } from '../src/engine/judge.js';
 import { review } from '../src/phone.js';
 import { fakeAlpaca, weekdays } from './fake-alpaca.js';
 
@@ -15,8 +15,8 @@ async function setup(t) {
   fake.state.day = 400;
   const broker = new Alpaca({ keyId: 'k', secret: 's', tradeUrl: fake.url, dataUrl: fake.url }), now = () => Date.parse(`${dates[fake.state.day]}T16:00:00Z`);
   const mem = { now: null };
-  const go = async (choices, decisions, more = {}) => {
-    const r = await review({ broker, choices, memory: mem.now, brain: 'ai', wait: 1, now, ai: decisions && { summary: 'prueba', decisions, ...more } });
+  const go = async (choices, decisions, { critic, ...more } = {}) => {
+    const r = await review({ broker, choices, memory: mem.now, brain: 'ai', wait: 1, now, critic: decisions && { id: ticket(decisions), reviews: decisions.map((x) => ({ symbol: x.symbol, verdict: 'yes', argument: 'aguanta' })), ...critic }, ai: decisions && { summary: 'prueba', decisions, ...more } });
     mem.now = JSON.parse(JSON.stringify(r.memory));
     return JSON.parse(JSON.stringify(r.state));
   };
@@ -113,4 +113,32 @@ test('IA: su informe trae cuenta, precios, noticias, notas y resultados', async 
   await go({ mode: 'auto' }, [d('NVDA', 0.1)], { notes: 'ojo con los chips' });
   const text = await brief({ broker, memory: mem.now, now: now() });
   for (const x of [/NVDA 10\.0%/, /# Precios/, /Nada nuevo/, /ojo con los chips/, /buy NVDA 0%→10% \[done\]/]) assert.match(text, x);
+});
+
+const judge = (x, r, more) => withCritic({ decisions: [x], critic: { id: 'a', reviews: r ? [{ symbol: x.symbol, argument: 'ya está cara', ...r }] : [] }, id: 'a', positions: { XOM: 10 }, cash: 90, config: AI, ...more });
+test('crítico: sin su visto bueno no se opera, y solo puede frenar o achicar', () => {
+  const buy = d('NVDA', 0.1), sell = d('XOM', 0);
+  const passed = (...x) => judge(...x).passed.map((p) => p.weight);
+  assert.deepEqual(passed(buy, { verdict: 'yes' }), [0.1]);
+  assert.deepEqual(passed(buy, { verdict: 'less', weight: 0.04 }), [0.04]);
+  assert.deepEqual(passed(sell, { verdict: 'less', weight: 0.05 }), [0.05]);
+  for (const r of [null, { verdict: 'yes', argument: ' ' }, { verdict: 'ok' }]) assert.match(judge(buy, r).notes[0], /no la revisó/);
+  assert.match(judge(buy, { verdict: 'yes' }, { id: 'otra' }).notes[0], /no la revisó/);
+  for (const r of [{ verdict: 'no' }, { verdict: 'less', weight: 0.2 }, { verdict: 'less' }]) assert.equal(judge(buy, r).stopped.length, 1);
+  assert.equal(judge(sell, { verdict: 'less', weight: 0.2 }).stopped.length, 1);
+  // Aguantar no necesita permiso. Insistir sí necesita un hecho nuevo.
+  assert.deepEqual(passed(d('XOM', null), null), [null]);
+  const blocked = [{ symbol: 'NVDA', side: 'buy' }];
+  assert.deepEqual(passed(buy, { verdict: 'yes' }, { blocked }), []);
+  assert.deepEqual(passed({ ...buy, newFact: 'subió su pronóstico' }, { verdict: 'yes' }, { blocked }), [0.1]);
+});
+test('crítico: lo que frena no se compra y queda anotado para medirlo', async (t) => {
+  const { fake, go, weight } = await setup(t);
+  const s = await go({ mode: 'auto' }, [d('NVDA', 0.1), d('KO', 0.1)], { critic: { reviews: [{ symbol: 'NVDA', verdict: 'no', argument: 'ya está en el precio' }, { symbol: 'KO', verdict: 'less', weight: 0.05, argument: 'va lenta' }] } });
+  assert.equal(weight('NVDA'), 0); near(weight('KO'), 0.05);
+  assert.deepEqual(s.decisions.map((x) => [x.symbol, x.status, x.critic]).sort(), [['KO', 'done', 'va lenta'], ['NVDA', 'blocked', 'ya está en el precio']]);
+  const n = fake.state.orders.length, again = await go({ mode: 'auto' }, [d('NVDA', 0.1)]);
+  assert.equal(fake.state.orders.length, n);
+  assert.match(again.notes.join(), /ya la frenó/);
+  assert.match((await go({ mode: 'auto' }, [d('V', 0.1)], { critic: { id: 'vieja' } })).notes.join(), /no la revisó/);
 });

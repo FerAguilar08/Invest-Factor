@@ -93,12 +93,13 @@ function holdings(on) {
 
 const part = (x) => `${Math.round(x * 100)}%`, change = (x) => `${x >= 1 ? 'subió' : 'bajó'} ${Math.abs((x - 1) * 100).toFixed(1)}%`;
 const DONE = { buy: 'Compró', sell: 'Vendió', hold: 'Aguanta' }, WANTS = { buy: 'Quiere comprar', sell: 'Quiere vender' };
-const ENDED = { failed: 'No se pudo', rejected: 'Dijiste que no', expired: 'Ya no aplica' };
+const title = (d) => `${d.status === 'done' ? DONE[d.action] : d.status === 'blocked' ? WANTS[d.action].replace('Quiere', 'Quería') : WANTS[d.action]} ${d.name}`;
+const ENDED = { blocked: 'Frenada', failed: 'No se pudo', rejected: 'Dijiste que no', expired: 'Ya no aplica' };
 function decisions() {
   const list = (state.decisions ?? []).slice(0, 5);
   $('moves').hidden = !list.length;
   $('decisions').replaceChildren(...list.map((d) => el('button', { onclick: () => explain(d) },
-    el('span', { textContent: `${(d.status === 'done' ? DONE : WANTS)[d.action]} ${d.name}` }),
+    el('span', { textContent: title(d) }),
     el('b', { textContent: ENDED[d.status] ?? (d.action === 'hold' ? part(d.to) : `${part(d.from)} → ${part(d.to)}`) }),
     el('small', { textContent: d.reason }))));
 }
@@ -106,9 +107,10 @@ function explain(d) {
   const text = [d.reason];
   if (d.expect) text.push(`Espera: ${d.expect}`);
   if (d.wrongIf) text.push(`Cambiaría de opinión si: ${d.wrongIf}`);
+  if (d.critic) text.push(`${d.status === 'blocked' ? 'El crítico la frenó' : 'El crítico la dejó pasar'}: ${d.critic}`);
   if (d.since && d.market && d.status === 'done') text.push(`Desde entonces ${change(d.since)}. El S&P 500 ${change(d.market)}.`);
   $('info-name').textContent = new Date(d.at).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('info-amount').textContent = `${(d.status === 'done' ? DONE : WANTS)[d.action]} ${d.name}`;
+  $('info-amount').textContent = title(d);
   $('info-text').replaceChildren(...text.map((t) => el('p', { textContent: t })));
   $('info').showModal();
 }
