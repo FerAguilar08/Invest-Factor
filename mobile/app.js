@@ -33,6 +33,7 @@ function render() {
   $('change').textContent = Math.abs(diff) < 0.5 ? 'Sin cambios todavía' : `${diff > 0 ? '+' : '−'}${usd(Math.abs(diff))} (${Math.abs((diff / s.baseline.equity) * 100).toFixed(1)}%)`;
   $('change').className = diff >= 0.5 ? 'up' : '';
 
+  document.body.classList.toggle('off', !on); // apagada, también se apaga la luz del fondo
   $('power').setAttribute('aria-checked', on);
   $('power').disabled = !ready;
   $('power-text').textContent = !on ? 'Apagada' : mode === 'auto' ? 'Automático' : 'Con mi permiso';
@@ -69,9 +70,9 @@ function card(p) {
 }
 
 // Un solo verde, de más fuerte a más claro. Lo que no está invertido va en gris.
-const SHADES = ['#1a9a5c', '#3fb27b', '#6bc79a', '#97dab8', '#c3ebd6', '#e9f8f0'], REST = '#2a312d';
+const SHADES = ['#1a9a5c', '#3fb27b', '#6bc79a', '#97dab8', '#c3ebd6', '#e9f8f0'], REST = '#ffffff40';
 
-/** El anillo y la lista: lo que ya tienes o, si todavía no compra nada, lo que va a comprar. */
+/** La barra y la lista: lo que ya tienes o, si todavía no compra nada, lo que va a comprar. */
 function holdings(on) {
   const own = state.positions.length > 0, plan = on ? state.preview.filter((p) => p.side === 'buy') : [];
   const items = (own ? state.positions.map((p) => ({ ...p, amount: p.value })) : plan).toSorted((a, b) => (b.symbol === 'SPY') - (a.symbol === 'SPY') || (a.symbol < b.symbol ? -1 : 1))
@@ -86,20 +87,12 @@ function holdings(on) {
     return el('button', { onclick: () => info(p) }, dot, el('span', { textContent: p.name }), el('b', { textContent: usd(p.amount) }));
   }));
 
-  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), R = 150, C = 2 * Math.PI * R, total = [...items, rest].reduce((a, p) => a + p.amount, 0) || 1;
-  svg.setAttribute('viewBox', '0 0 330 330');
-  svg.setAttribute('aria-hidden', 'true'); // la lista de abajo dice lo mismo
-  let from = 0;
-  for (const p of [...items, rest]) {
-    const part = (p.amount / total) * C, gap = part < C ? 3 : 0;
-    if (part > gap) {
-      const c = document.createElementNS(NS, 'circle');
-      for (const [k, v] of Object.entries({ cx: 165, cy: 165, r: R, stroke: p.color, 'stroke-dasharray': `${part - gap} ${C - part + gap}`, 'stroke-dashoffset': -from, transform: 'rotate(-90 165 165)' })) c.setAttribute(k, v);
-      svg.append(c);
-    }
-    from += part;
-  }
-  $('ring').replaceChildren(svg);
+  // La lista de abajo dice lo mismo que la barra.
+  $('bar').replaceChildren(...[...items, rest].filter((p) => p.amount > 0).map((p) => {
+    const part = el('i');
+    part.style.background = p.color; part.style.flexGrow = p.amount;
+    return part;
+  }));
 }
 
 function info(p) {
@@ -121,7 +114,7 @@ function versus() {
   if (rows.length < 2) { $('verdict').textContent = 'Mañana empieza tu gráfica.'; box.replaceChildren(); return; }
   const last = rows.at(-1), gap = last.app - last.sp500;
   $('verdict').textContent = `Vas ${usd(Math.abs(gap))} ${gap >= 0 ? 'arriba' : 'abajo'} del S&P 500.${rows.length < 250 ? ' Todavía es muy pronto.' : ''}`;
-  const NS = 'http://www.w3.org/2000/svg', W = box.clientWidth || 340, H = 170, R = 62;
+  const NS = 'http://www.w3.org/2000/svg', W = box.clientWidth || 340, H = 168, R = 62;
   const mk = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text) n.textContent = text; return n; };
   const all = rows.flatMap((r) => [r.app, r.sp500]), lo = Math.min(...all), hi = Math.max(...all);
   const x = (i) => 3 + (i / (rows.length - 1)) * (W - R - 6), y = (v) => 14 + (1 - (v - lo) / (hi - lo || 1)) * (H - 28);

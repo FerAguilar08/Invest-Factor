@@ -4,37 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Invest Factor</title>
-<meta name="claude:search" content="App en español para invertir con dinero de práctica desde el celular. Un anillo verde muestra en qué está el dinero, con el total al centro, y un botón verde grande la pone en automático. También puede pedir aprobación antes de cada compra. Diseño minimalista negro, blanco y verde. También: paper trading, portafolio, robo advisor.">
+<meta name="claude:search" content="App en español para invertir con dinero de práctica desde el celular. El total va grande sobre una foto de la Tierra de noche; abajo, en paneles de vidrio, un botón verde la pone en automático y una barra muestra en qué está el dinero. También puede pedir aprobación antes de cada compra. Diseño oscuro y minimalista con luz verde. También: paper trading, portafolio, robo advisor.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="scene" aria-hidden="true">
+  <picture><source srcset="earth-wide.webp" media="(min-aspect-ratio: 3/4)"><img src="earth.webp" alt=""></picture>
+  <i></i>
+</div>
 <p id="message" role="status">Cargando…</p>
 <main id="app" hidden>
   <header><strong>Invest Factor</strong><span>Cuenta de práctica</span></header>
   <section id="top">
-    <div id="ring"></div>
-    <div id="center"><p id="money"></p><p id="change"></p></div>
+    <p id="money"></p>
+    <p id="change"></p>
   </section>
-  <section id="control">
+  <section id="control" class="glass">
     <button id="power" role="switch"><span id="power-text"></span><i></i></button>
     <p id="next" role="status"></p>
     <p id="ai" hidden></p>
     <button id="ask" class="quiet"></button>
   </section>
-  <section id="brake" hidden>
+  <section id="brake" class="glass" hidden>
     <h2 id="brake-title"></h2>
     <button id="resume">Volver a comprar</button>
   </section>
-  <section id="asks" hidden>
+  <section id="asks" class="glass" hidden>
     <h2>Por aprobar</h2>
     <div id="cards"></div>
   </section>
-  <section>
+  <section class="glass">
     <h2 id="map-title"></h2>
+    <div id="bar" aria-hidden="true"></div>
     <div id="list"></div>
   </section>
-  <details id="more">
+  <details id="more" class="glass">
     <summary>Rendimiento e historial</summary>
     <div id="chart"></div>
     <p id="verdict"></p>
@@ -44,7 +49,7 @@
   </details>
   <p id="warn">Invertir tiene riesgo. Puedes perder dinero.</p>
 </main>
-<dialog id="info" aria-labelledby="info-name">
+<dialog id="info" class="glass" aria-labelledby="info-name">
   <h2 id="info-name"></h2>
   <p id="info-amount"></p>
   <div id="info-text"></div>
