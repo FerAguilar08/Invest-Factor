@@ -39,7 +39,7 @@ Sin dejar la app prendida: `npm run once -- --plan` muestra qué haría y `npm r
 
 `mobile/` es una página que se publica como artefacto privado de Claude con base de datos. Guarda lo que la persona elige en `app/choices` y muestra `app/state`. Una tarea programada baja `app/choices` y `app/memory` a una carpeta, corre `npm run phone -- <carpeta>` y sube `state.json` y `memory.json`. Los cambios hechos en el cel se aplican en la siguiente revisión, no al momento.
 
-El fondo (`earth.webp`, `earth-wide.webp`) sale de `scripts/make-earth.py` con la imagen nocturna de la Tierra de la NASA (dominio público).
+El fondo sale de `scripts/make-earth.py` con la imagen nocturna de la Tierra de la NASA (dominio público) y las nubes del paquete `three-globe` (MIT). `mobile/globe.js` lo hace girar; si el teléfono no puede, se queda la foto fija.
 
 **La IA** (Claude, en la tarea programada) corre `npm run phone -- <carpeta> --news`, lee las noticias y escribe `ai.json`: `{ "summary": "...", "avoid": [{ "symbol": "CVX", "reason": "..." }], "clear": [] }`. Solo puede apartar hasta 2 empresas por 30 días ante algo grave (fraude, quiebra, salida de la bolsa); entra la siguiente más fuerte. No escoge empresas, no decide cantidades y no toca el S&P 500. Su efecto no se puede probar con el pasado, porque la IA ya sabe qué pasó.
 

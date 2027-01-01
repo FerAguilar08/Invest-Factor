@@ -1,12 +1,24 @@
 # Hace las imágenes de fondo de mobile/: la Tierra de noche vista desde el espacio.
-# Textura: NASA Black Marble (dominio público), tomada del paquete three-globe de npm.
-# python3 make-earth.py <earth-night.jpg> <carpeta de salida>
+# Texturas: NASA Black Marble (dominio público) y nubes, tomadas del paquete three-globe de npm (MIT).
+# python3 make-earth.py <earth-night.jpg> <clouds.png> <carpeta de salida>
 import sys
 import numpy as np
 from PIL import Image, ImageFilter
 
-tex = np.asarray(Image.open(sys.argv[1]).convert('RGB'), dtype=np.float32) / 255
-out = sys.argv[2]
+night = Image.open(sys.argv[1]).convert('RGB').resize((4096, 2048))
+out = sys.argv[3]
+lum = np.asarray(night, dtype=np.float32).mean(-1) / 255
+# Lo parejo y extenso es suelo (el Sahara es claro); lo que sobresale en puntos son ciudades.
+small = Image.fromarray((lum * 255).astype(np.uint8)).resize((2048, 1024), Image.BOX)
+ground = small.filter(ImageFilter.MinFilter(21)).filter(ImageFilter.MaxFilter(45)).filter(ImageFilter.GaussianBlur(6))
+ground = np.asarray(ground.resize((4096, 2048), Image.BICUBIC), dtype=np.float32) / 255
+city = np.clip((lum - np.maximum(ground, .12) - .06) / .42, 0, 1)**1.1
+land = np.clip(np.minimum(lum, ground + .06) - .085, 0, .15) / .15
+sky = Image.open(sys.argv[2]).convert('RGBA')
+sky = Image.alpha_composite(Image.new('RGBA', sky.size, (0, 0, 0, 255)), sky).convert('L').resize((2048, 1024), Image.LANCZOS)
+sky = np.asarray(sky.resize((4096, 2048), Image.BICUBIC), dtype=np.float32) / 255
+# Un canal por capa: ciudades, suelo y nubes. También los usa mobile/globe.js.
+tex = np.stack([city, land, sky], -1).astype(np.float32)
 TH, TW = tex.shape[:2]
 
 
@@ -41,12 +53,11 @@ def render(name, W, H, horizon, radius, lat0, lon0, tilt, quality):
     y2, z2 = y1 * np.cos(b) + z1 * np.sin(b), -y1 * np.sin(b) + z1 * np.cos(b)
     lat, lon = np.arcsin(np.clip(y2, -1, 1)), np.arctan2(X, z2) + np.radians(lon0)
     c = sample(lat, lon)
-    lum = c.mean(-1, keepdims=True)
-    city = np.clip((lum - .17) / .5, 0, 1)**1.1
-    land = np.array([.002, .004, .005]) + np.clip(lum - .085, 0, .15) * np.array([.17, .23, .23])
+    city, land, sky = c[..., :1], c[..., 1:2], c[..., 2:]
+    land = np.array([.002, .004, .005]) + land * np.array([.026, .035, .035]) + sky * np.array([.052, .078, .084])
     light = np.array([1.0, .66, .32]) * (1 - city) + np.array([1.0, .90, .70]) * city
     edge = np.clip(Z / .45, 0, 1)[..., None]  # cerca del borde se ve a través de más aire
-    img = (land + city * light * 2.6) * (.25 + .75 * edge)
+    img = (land + city * light * 2.6 * (1 - .5 * sky)) * (.25 + .75 * edge)
     inside = np.clip((1 - r) * R + .5, 0, 1)[..., None]
     img *= inside
     # Resplandor de las ciudades.
@@ -76,3 +87,6 @@ def render(name, W, H, horizon, radius, lat0, lon0, tilt, quality):
 
 render('earth.webp', 1170, 2532, .235, 1.02, 27, -99, 42, 80)
 render('earth-wide.webp', 2400, 1500, .34, .78, 27, -99, 42, 80)
+# Las capas completas, en grises, para que mobile/globe.js haga girar el planeta.
+for name, layer, size, quality in (('lights', 0, (4096, 2048), 72), ('land', 1, (1024, 512), 70), ('clouds', 2, (2048, 1024), 45)):
+    Image.fromarray((tex[..., layer] * 255).round().astype(np.uint8)).resize(size, Image.LANCZOS).save(f'{out}/map-{name}.webp', quality=quality, method=6)
